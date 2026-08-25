@@ -187,8 +187,8 @@ fun LibraryHostScreen(
     var pendingListRestoreOffset by rememberSaveable { mutableIntStateOf(0) }
     var pendingTopAppBarHeightOffset by rememberSaveable { mutableFloatStateOf(Float.NaN) }
     var pendingTopAppBarContentOffset by rememberSaveable { mutableFloatStateOf(Float.NaN) }
-    // 保存当前选中的标签页类型，避免国际化切换后索引错位
-    var selectedTab by rememberSaveable { mutableStateOf(LibraryTab.LOCAL) }
+    // 保存当前选中的标签页类型，避免国际化切换后索引错位；默认展示网易云
+    var selectedTab by rememberSaveable { mutableStateOf(LibraryTab.NETEASE) }
     val libraryStateHolder = rememberSaveableStateHolder()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

@@ -61,7 +61,7 @@ android {
     println("buildUUID: $buildUUID")
 
     defaultConfig {
-        applicationId = "moe.ouom.neriplayer"
+        applicationId = "com.zoinve.neriplayer"
 
         buildConfigField("String", "BUILD_UUID", "\"${buildUUID}\"")
         buildConfigField("String", "TAG", "\"[NeriPlayer]\"")
@@ -291,6 +291,12 @@ dependencies {
     implementation(libs.dec)
     implementation(libs.newpipe.extractor)
     implementation(libs.okhttp)
+    // zstd-jni 使用 Android AAR 构件（JVM jar 不含 Android 平台的 native 库）
+    implementation(libs.zstd.jni) {
+        artifact {
+            type = "aar"
+        }
+    }
     implementation(libs.lyricon.provider)
     implementation(libs.zxing.core)
     implementation(libs.tiny.pinyin)

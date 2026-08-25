@@ -1292,6 +1292,39 @@ class NeteaseClient {
             ?: throw IllegalStateException("未找到 userId: $raw")
     }
 
+    /**
+     * 获取用户听歌排行 (user/record)。
+     *
+     * @param userId 用户 ID，传 0 时使用当前登录用户
+     * @param type 0=全部时间排行 (allData)，1=最近一周排行 (weekData)
+     * @return 原始 JSON 字符串
+     */
+    @Throws(IOException::class)
+    fun getUserRecord(userId: Long = 0L, type: Int = 1): String {
+        val uid = if (userId == 0L) getCurrentUserId() else userId
+        val url = "https://music.163.com/weapi/v1/play/record"
+        val params = mutableMapOf<String, Any>(
+            "uid" to uid.toString(),
+            "type" to type.toString()
+        )
+        return request(url, params, CryptoMode.WEAPI, "POST", usePersistedCookies = true)
+    }
+
+    /**
+     * 获取网易云服务端的最近播放歌曲列表。
+     *
+     * @param limit 返回条数上限，默认 100，最大 1000
+     * @return 原始 JSON 字符串，结构为 data.list[]，
+     *         每项含 resourceType/data(完整歌曲 JSON)/playTime
+     */
+    @Throws(IOException::class)
+    fun getRecentPlaySongs(limit: Int = 100): String {
+        val params = mutableMapOf<String, Any>(
+            "limit" to limit.coerceIn(1, 1000).toString()
+        )
+        return callWeApi("/play-record/song/list", params, usePersistedCookies = true)
+    }
+
     @Throws(IOException::class)
     fun getLyricNew(
         songId: Long,

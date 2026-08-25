@@ -110,4 +110,11 @@
     <string name="favorite_removed">Unfavorited</string>
     <string name="favorite_my_music">My Favorite Music</string>
     <string name="recent_clear_confirm">Are you sure you want to clear all recent play history? This action cannot be undone.</string>
+    <string name="recent_source_netease_recent">Recent</string>
+    <string name="recent_source_netease_ranking">Top Songs</string>
+    <string name="recent_period_week">Weekly</string>
+    <string name="recent_period_all">All-time</string>
+    <string name="recent_ranking_empty">No data yet</string>
+    <string name="recent_ranking_load_failed">Failed to load, try again later</string>
+    <string name="recent_play_count">%1$d plays</string>
 </resources>

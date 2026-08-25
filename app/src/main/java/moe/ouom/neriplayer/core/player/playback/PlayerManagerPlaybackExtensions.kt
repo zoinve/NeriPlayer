@@ -63,6 +63,7 @@ import moe.ouom.neriplayer.core.player.prefetch.cancelYouTubePrefetchForPlayback
 import moe.ouom.neriplayer.core.player.prefetch.clearPlaybackDemandCacheKey
 import moe.ouom.neriplayer.core.player.prefetch.kickoffYouTubePlaybackIntentWarmup
 import moe.ouom.neriplayer.core.player.prefetch.replacePlaybackDemandCacheKey
+import moe.ouom.neriplayer.core.player.resolver.netease.reportNeteaseScrobbleIfNeeded
 import moe.ouom.neriplayer.core.player.resolver.youtube.YouTubeSeekRefreshPolicy
 import moe.ouom.neriplayer.core.player.service.AudioPlayerService
 import moe.ouom.neriplayer.core.player.url.cancelUrlRefreshIfNotReusableForPendingLoad
@@ -538,6 +539,7 @@ private fun PlayerManager.resolveListenTogetherNextIndex(allowWrap: Boolean): In
 internal fun PlayerManager.handleTrackEnded() {
     clearPendingSeekPosition()
     val finishedSong = _currentSongFlow.value
+    reportNeteaseScrobbleIfNeeded(finishedSong)
     val finishedDurationMs = maxOf(
         finishedSong?.durationMs?.coerceAtLeast(0L) ?: 0L,
         _playbackDurationMs.value
@@ -1463,6 +1465,42 @@ internal fun PlayerManager.handleTrackEndedIfNeededImpl(source: String) {
         }
     )
     handleTrackEnded()
+}
+
+/**
+ * 单曲循环下 ExoPlayer 原生回绕不会进入 STATE_ENDED，也就不会触发 [handleTrackEnded]，
+ * 这里在位置回绕时补记一次"曲目结束"（听歌上报 + 本地统计 + 进度记录），但不推进播放队列。
+ */
+internal fun PlayerManager.handleRepeatOneTrackLooped(oldPositionMs: Long, newPositionMs: Long) {
+    val now = SystemClock.elapsedRealtime()
+    if (now - lastTrackEndHandledAtMs < 500L) return
+    val currentKey = trackEndDeduplicationKey(
+        mediaId = player.currentMediaItem?.mediaId,
+        fallbackSongKey = _currentSongFlow.value?.stableKey()
+    )
+    lastHandledTrackEndKey = currentKey
+    lastTrackEndHandledAtMs = now
+    NPLogger.d(
+        "NERI-PlayerManager",
+        "单曲循环回绕，补记曲目结束: key=$currentKey, oldPosMs=$oldPositionMs, newPosMs=$newPositionMs"
+    )
+    persistPlaybackStatsSnapshotAsync(
+        synchronized(playbackStatsTracker) {
+            playbackStatsTracker.onTrackEnded()
+        }
+    )
+    val finishedSong = _currentSongFlow.value
+    reportNeteaseScrobbleIfNeeded(finishedSong)
+    val finishedDurationMs = maxOf(
+        finishedSong?.durationMs?.coerceAtLeast(0L) ?: 0L,
+        _playbackDurationMs.value
+    )
+    persistLongFormPlaybackProgress(
+        song = finishedSong,
+        positionMs = finishedDurationMs,
+        durationMs = finishedDurationMs
+    )
+    _playbackPositionMs.value = 0L
 }
 
 internal fun PlayerManager.pauseImpl(

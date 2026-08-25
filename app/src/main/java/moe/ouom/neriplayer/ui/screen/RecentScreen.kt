@@ -40,6 +40,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,6 +69,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import moe.ouom.neriplayer.ui.component.overlay.DensityScaledAlertDialog as AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +78,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -98,13 +103,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import moe.ouom.neriplayer.R
 import moe.ouom.neriplayer.core.di.AppContainer
 import moe.ouom.neriplayer.core.download.GlobalDownloadManager
 import moe.ouom.neriplayer.core.player.PlayerManager
-import moe.ouom.neriplayer.data.history.toSongItem
 import moe.ouom.neriplayer.data.local.media.displayAlbum
 import moe.ouom.neriplayer.data.local.media.isLocalSong
 import moe.ouom.neriplayer.data.local.playlist.LocalPlaylistRepository
@@ -126,6 +131,9 @@ import moe.ouom.neriplayer.ui.util.rememberSongDisplayCoverUrl
 import moe.ouom.neriplayer.util.format.formatDuration
 import moe.ouom.neriplayer.util.media.offlineCachedImageRequest
 import moe.ouom.neriplayer.util.search.SearchTextMatcher
+import moe.ouom.neriplayer.ui.viewmodel.recent.NeteaseRankingPeriod
+import moe.ouom.neriplayer.ui.viewmodel.recent.RecentDataSource
+import moe.ouom.neriplayer.ui.viewmodel.recent.RecentViewModel
 import kotlin.random.Random
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,13 +144,16 @@ fun RecentScreen(
     onSongClick: (List<SongItem>, Int) -> Unit,
     offlineMode: Boolean = false
 ) {
+    val viewModel: RecentViewModel = viewModel()
+    val ui by viewModel.uiState.collectAsStateWithLifecycle()
     val repo = AppContainer.playHistoryRepo
-    val history by repo.historyFlow.collectAsStateWithLifecycle()
 
     // 可播放的 SongItem 列表
-    val baseSongs: List<SongItem> = remember(history) {
-        history.map { it.toSongItem() }
+    val baseSongs: List<SongItem> = remember(ui.songs) {
+        ui.songs
     }
+    val isNeteaseSource = ui.isNeteaseSource
+    val isNeteaseRanking = ui.dataSource == RecentDataSource.NETEASE_RANKING
 
     val context = LocalContext.current
     val mini = LocalMiniPlayerHeight.current
@@ -290,15 +301,17 @@ fun RecentScreen(
                                 )
                             }
 
-                            // 清空
-                            HapticIconButton(
-                                onClick = { if (history.isNotEmpty()) showClearConfirm = true },
-                                enabled = history.isNotEmpty()
-                            ) {
-                                Icon(
-                                    Icons.Filled.ClearAll,
-                                    contentDescription = stringResource(R.string.cd_clear)
-                                )
+                            // 清空 (仅本地历史模式)
+                            if (!isNeteaseRanking) {
+                                HapticIconButton(
+                                    onClick = { if (ui.songs.isNotEmpty()) showClearConfirm = true },
+                                    enabled = ui.songs.isNotEmpty()
+                                ) {
+                                    Icon(
+                                        Icons.Filled.ClearAll,
+                                        contentDescription = stringResource(R.string.cd_clear)
+                                    )
+                                }
                             }
                         },
                         windowInsets = WindowInsets.statusBars,
@@ -348,24 +361,26 @@ fun RecentScreen(
 
                             Spacer(Modifier.width(8.dp))
 
-                            HapticIconButton(
-                                enabled = selectedKeys.isNotEmpty(),
-                                onClick = {
-                                    val selectedSongs =
-                                        displayedSongs.filter { it.stableKey() in selectedKeys }
-                                    if (selectedSongs.isNotEmpty()) {
-                                        pendingDeleteSongs = selectedSongs
-                                        showDeleteConfirm = true
+                            if (!isNeteaseRanking) {
+                                HapticIconButton(
+                                    enabled = selectedKeys.isNotEmpty(),
+                                    onClick = {
+                                        val selectedSongs =
+                                            displayedSongs.filter { it.stableKey() in selectedKeys }
+                                        if (selectedSongs.isNotEmpty()) {
+                                            pendingDeleteSongs = selectedSongs
+                                            showDeleteConfirm = true
+                                        }
                                     }
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.DeleteForever,
+                                        contentDescription = stringResource(R.string.action_delete)
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    Icons.Outlined.DeleteForever,
-                                    contentDescription = stringResource(R.string.action_delete)
-                                )
-                            }
 
-                            Spacer(Modifier.width(8.dp))
+                                Spacer(Modifier.width(8.dp))
+                            }
 
                             // 播放所选
                             HapticTextButton(
@@ -389,16 +404,6 @@ fun RecentScreen(
                 }
             }
         ) { padding ->
-            if (history.isEmpty()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentAlignment = Alignment.Center
-                ) { Text(stringResource(R.string.recent_no_history)) }
-                return@Scaffold
-            }
-
             Column(
                 Modifier
                     .fillMaxSize()
@@ -416,6 +421,100 @@ fun RecentScreen(
                     )
                 }
 
+                // 网易云数据源：最近播放 / 听歌排行切换；排行模式下再切周榜/全部
+                if (isNeteaseSource && !selectionMode) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                            val sources = listOf(
+                                RecentDataSource.NETEASE_RECENT_PLAY,
+                                RecentDataSource.NETEASE_RANKING
+                            )
+                            sources.forEachIndexed { index, source ->
+                                SegmentedButton(
+                                    selected = ui.dataSource == source,
+                                    onClick = { viewModel.setDataSource(source) },
+                                    shape = SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = sources.size
+                                    ),
+                                    label = {
+                                        Text(
+                                            text = if (source == RecentDataSource.NETEASE_RECENT_PLAY) {
+                                                stringResource(R.string.recent_source_netease_recent)
+                                            } else {
+                                                stringResource(R.string.recent_source_netease_ranking)
+                                            },
+                                            maxLines = 1
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        if (isNeteaseRanking) {
+                            SingleChoiceSegmentedButtonRow {
+                                NeteaseRankingPeriod.entries.forEachIndexed { index, period ->
+                                    SegmentedButton(
+                                        selected = ui.rankingPeriod == period,
+                                        onClick = { viewModel.setRankingPeriod(period) },
+                                        shape = SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = NeteaseRankingPeriod.entries.size
+                                        ),
+                                        label = {
+                                            Text(
+                                                text = if (period == NeteaseRankingPeriod.WEEK) {
+                                                    stringResource(R.string.recent_period_week)
+                                                } else {
+                                                    stringResource(R.string.recent_period_all)
+                                                },
+                                                maxLines = 1
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (ui.isLoading && displayedSongs.isEmpty()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                    return@Column
+                }
+
+                if (displayedSongs.isEmpty()) {
+                    val emptyText = if (isNeteaseSource) {
+                        if (ui.error != null) {
+                            stringResource(R.string.recent_ranking_load_failed)
+                        } else {
+                            stringResource(R.string.recent_ranking_empty)
+                        }
+                    } else {
+                        stringResource(R.string.recent_no_history)
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) { Text(emptyText) }
+                    return@Column
+                }
+
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp + mini)
@@ -425,9 +524,17 @@ fun RecentScreen(
                         key = { index, s -> s.id to index }
                     ) { index, song ->
                         val isFavoriteSong = favoriteSongs.any { it.sameIdentityAs(song) }
+                        val playCountText = if (isNeteaseRanking) {
+                            ui.rankingPlayCounts[song.id]?.let {
+                                stringResource(R.string.recent_play_count, it)
+                            }
+                        } else {
+                            null
+                        }
                         RecentRowRich(
                             index = index + 1,
                             song = song,
+                            playCountText = playCountText,
                             downloadPresenceVersion = downloadPresenceVersion,
                             selectionMode = selectionMode,
                             selected = song.stableKey() in selectedKeys,
@@ -596,6 +703,7 @@ fun RecentScreen(
 private fun RecentRowRich(
     index: Int,
     song: SongItem,
+    playCountText: String?,
     downloadPresenceVersion: Int,
     selectionMode: Boolean,
     selected: Boolean,
@@ -718,8 +826,17 @@ private fun RecentRowRich(
             )
         }
 
-        // 右侧更多
-        moreMenu()
+        // 右侧：听歌排行显示播放次数，其余显示更多
+        if (playCountText != null) {
+            Text(
+                text = playCountText,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        } else {
+            moreMenu()
+        }
     }
 }
 

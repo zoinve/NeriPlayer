@@ -258,18 +258,18 @@ internal fun libraryTabDisplayOrder(
 ): List<LibraryTab> {
     val orderedTabs = if (isInternational && youtubeEnabled) {
         listOf(
+            LibraryTab.NETEASE,
             LibraryTab.LOCAL,
             LibraryTab.FAVORITE,
             LibraryTab.YTMUSIC,
-            LibraryTab.NETEASE,
             LibraryTab.BILI,
             LibraryTab.QQMUSIC
         )
     } else {
         listOf(
+            LibraryTab.NETEASE,
             LibraryTab.LOCAL,
             LibraryTab.FAVORITE,
-            LibraryTab.NETEASE,
             LibraryTab.YTMUSIC,
             LibraryTab.BILI,
             LibraryTab.QQMUSIC

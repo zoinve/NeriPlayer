@@ -68,6 +68,13 @@
 # SuperLyricApi 在系统服务兼容分支上比较脆，先别动它
 -keep class com.hchen.superlyricapi.** { *; }
 
+# zstd-jni 的 AAR 不带 consumer rules。它通过 JNI 按名称静态绑定
+# native 方法(Java_com_github_luben_zstd_*)，R8 一旦改名/内联，
+# 运行时调用 Zstd.compress 会抛 UnsatisfiedLinkError，
+# 导致网易云听歌上报只在 release 构建失败。
+-keep class com.github.luben.zstd.** { *; }
+-dontwarn com.github.luben.zstd.**
+
 # 这些库有自己的 consumer rules，这里只压掉可选依赖告警
 -dontwarn okhttp3.**
 -dontwarn okio.**

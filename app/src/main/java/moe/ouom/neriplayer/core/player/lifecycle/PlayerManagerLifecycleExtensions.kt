@@ -74,6 +74,7 @@ import moe.ouom.neriplayer.core.player.persistence.scheduleStatePersist
 import moe.ouom.neriplayer.core.player.playback.PlaybackStatsTracker
 import moe.ouom.neriplayer.core.player.playback.advanceAfterPlaybackFailure
 import moe.ouom.neriplayer.core.player.playback.clearAudioRouteMuteSuppression
+import moe.ouom.neriplayer.core.player.playback.handleRepeatOneTrackLooped
 import moe.ouom.neriplayer.core.player.playback.pauseForAudioRouteLoss
 import moe.ouom.neriplayer.core.player.playback.pauseImpl
 import moe.ouom.neriplayer.core.player.playback.playAtIndex
@@ -806,6 +807,37 @@ internal fun PlayerManager.initializeImpl(
                 if (player.playWhenReady || player.isPlaying) {
                     startProgressUpdates()
                 }
+            }
+
+            override fun onPositionDiscontinuity(
+                positionInfo: Player.PositionInfo,
+                newPositionInfo: Player.PositionInfo,
+                reason: Int
+            ) {
+                // 单曲循环时 ExoPlayer 原生回绕不触发 STATE_ENDED / onMediaItemTransition，
+                // 只会以 AUTO_TRANSITION 的形式上报一次同媒体项内的位置回绕
+                if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION) return
+                if (!shouldAcceptPlayerCallback(
+                        playbackRequestToken,
+                        loadedMediaRequestToken,
+                        isPendingMediaLoadActive()
+                    )
+                ) {
+                    return
+                }
+                val sameItem = positionInfo.mediaItemIndex == newPositionInfo.mediaItemIndex &&
+                    positionInfo.mediaItem?.mediaId == newPositionInfo.mediaItem?.mediaId
+                if (!sameItem) return
+                val durationMs = runCatching { player.duration }.getOrDefault(0L)
+                val nearEnd = positionInfo.positionMs >= 0L &&
+                    durationMs > 0L &&
+                    positionInfo.positionMs >= durationMs - 3000L
+                val wrappedToStart = newPositionInfo.positionMs in 0..5000L
+                if (!nearEnd || !wrappedToStart) return
+                handleRepeatOneTrackLooped(
+                    oldPositionMs = positionInfo.positionMs,
+                    newPositionMs = newPositionInfo.positionMs
+                )
             }
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
