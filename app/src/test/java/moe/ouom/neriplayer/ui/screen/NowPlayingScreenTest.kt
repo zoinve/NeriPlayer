@@ -14,6 +14,7 @@ import moe.ouom.neriplayer.core.download.DownloadTask
 import moe.ouom.neriplayer.core.player.model.PlaybackAudioSource
 import moe.ouom.neriplayer.core.player.model.PlayerQueueDisplayItem
 import moe.ouom.neriplayer.data.settings.NowPlayingControlPlacement
+import moe.ouom.neriplayer.ui.component.lyrics.LyricEntry
 import moe.ouom.neriplayer.ui.component.playback.PlaybackSourceType
 import moe.ouom.neriplayer.data.model.SongItem
 import kotlin.math.pow
@@ -147,6 +148,33 @@ class NowPlayingScreenTest {
                 useCompactPortraitLayout = false
             )
         )
+    }
+
+    @Test
+    fun `cover lyric resolves only the active source line without translation`() {
+        val lyrics = listOf(
+            LyricEntry(
+                text = "First line",
+                startTimeMs = 0L,
+                endTimeMs = 999L,
+                translation = "First translation"
+            ),
+            LyricEntry(
+                text = "Second line",
+                startTimeMs = 1_000L,
+                endTimeMs = 1_999L,
+                translation = "Second translation"
+            )
+        )
+
+        val currentLine = resolveNowPlayingCoverLyricLine(
+            lyrics = lyrics,
+            currentPositionMs = 900L,
+            lyricOffsetMs = 100L
+        )
+
+        assertEquals("Second line", currentLine?.text)
+        assertEquals(null, currentLine?.translation)
     }
 
     @Test

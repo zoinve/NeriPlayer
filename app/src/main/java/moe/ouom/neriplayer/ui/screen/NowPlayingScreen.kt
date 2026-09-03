@@ -170,6 +170,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -187,6 +188,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -268,6 +270,7 @@ import moe.ouom.neriplayer.ui.LocalMiniPlayerHeight
 import moe.ouom.neriplayer.ui.component.lyrics.AdvancedLyricsView
 import moe.ouom.neriplayer.ui.component.lyrics.SyncedLyricsView
 import moe.ouom.neriplayer.ui.component.lyrics.buildPhoneticLyricEntries
+import moe.ouom.neriplayer.ui.component.lyrics.findCurrentLineIndex
 import moe.ouom.neriplayer.ui.component.lyrics.flattenWordTimedEntries
 import moe.ouom.neriplayer.ui.component.lyrics.hasWordTimedEntries
 import moe.ouom.neriplayer.ui.component.local.LocalSongDetailsDialog
@@ -508,6 +511,17 @@ internal fun shouldShowNowPlayingCoverLyrics(
     coverLyricsEnabled: Boolean,
     useCompactPortraitLayout: Boolean
 ): Boolean = coverLyricsEnabled && !useCompactPortraitLayout
+
+internal fun resolveNowPlayingCoverLyricLine(
+    lyrics: List<LyricEntry>,
+    currentPositionMs: Long,
+    lyricOffsetMs: Long
+): LyricEntry? {
+    if (lyrics.isEmpty()) return null
+    val lyricTimeMs = (currentPositionMs + lyricOffsetMs).coerceAtLeast(0L)
+    val currentIndex = findCurrentLineIndex(lyrics, lyricTimeMs)
+    return lyrics.getOrNull(currentIndex)?.copy(translation = null)
+}
 
 internal fun shouldOpenNowPlayingCoverPreviewOnTap(song: SongItem?): Boolean =
     song != null && !song.isLocalSong()
@@ -2875,6 +2889,50 @@ fun NowPlayingScreen(
                     )
                 }
 
+                val nowPlayingFavoriteButton: @Composable () -> Unit = {
+                    HapticIconButton(
+                        onClick = {
+                            val song = currentSong ?: return@HapticIconButton
+                            val willFav = nextFavoriteStateAfterTap(isFavorite)
+                            launchWithLocalSyncWarning(
+                                song = song,
+                                actionLabel = composeResources.getString(R.string.favorite_add),
+                                warnForLocalSync = willFav
+                            ) {
+                                favOverride = willFav
+                                PlayerManager.toggleCurrentFavorite()
+                            }
+                        },
+                        enabled = localPlaylistsReady,
+                        modifier = Modifier
+                            .size(nowPlayingTopActionButtonSize)
+                            .sharedElement(
+                                rememberSharedContentState(key = "btn_favorite"),
+                                animatedVisibilityScope = this@AnimatedContent
+                            )
+                            .zIndex(1f)
+                    ) {
+                        Icon(
+                            imageVector = if (isFavorite) {
+                                Icons.Filled.Favorite
+                            } else {
+                                Icons.Outlined.FavoriteBorder
+                            },
+                            contentDescription = if (isFavorite) {
+                                stringResource(R.string.nowplaying_favorited)
+                            } else {
+                                stringResource(R.string.nowplaying_favorite)
+                            },
+                            modifier = Modifier.size(nowPlayingTopActionIconSize),
+                            tint = if (isFavorite) {
+                                Color.Red.copy(alpha = 0.6f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                        )
+                    }
+                }
+
                 // 主列内容
                 val mainColumnContent: @Composable ColumnScope.() -> Unit = {
                     // 顶部栏
@@ -2908,47 +2966,19 @@ fun NowPlayingScreen(
                         if (showNowPlayingTitle) {
                             Text(
                                 text = stringResource(R.string.player_now_playing),
-                                style = MaterialTheme.typography.titleLarge,
+                                style = MaterialTheme.typography.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.align(Alignment.Center)
                             )
                         }
 
-                        // 收藏和更多按钮 - 右侧
+                        // 更多按钮固定在右侧；横屏仍将收藏放在顶部栏。
                         Row(
                             modifier = Modifier.align(Alignment.CenterEnd)
                         ) {
-                            HapticIconButton(
-                                onClick = {
-                                    val song = currentSong ?: return@HapticIconButton
-                                    val willFav = nextFavoriteStateAfterTap(isFavorite)
-                                    launchWithLocalSyncWarning(
-                                        song = song,
-                                        actionLabel = composeResources.getString(R.string.favorite_add),
-                                        warnForLocalSync = willFav
-                                    ) {
-                                        favOverride = willFav
-                                        PlayerManager.toggleCurrentFavorite()
-                                    }
-                                },
-                                enabled = localPlaylistsReady,
-                                modifier = Modifier.size(nowPlayingTopActionButtonSize)
-                                    .sharedElement(
-                                        rememberSharedContentState(key = "btn_favorite"),
-                                        animatedVisibilityScope = this@AnimatedContent
-                                    ).zIndex(1f)
-                            ) {
-                                Icon(
-                                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                    contentDescription = if (isFavorite) stringResource(R.string.nowplaying_favorited) else stringResource(R.string.nowplaying_favorite),
-                                    modifier = Modifier.size(nowPlayingTopActionIconSize),
-                                    tint = if (isFavorite) {
-                                        Color.Red.copy(alpha = 0.6f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
+                            if (useWideLandscapeLayout) {
+                                nowPlayingFavoriteButton()
                             }
 
                             HapticIconButton(
@@ -2991,7 +3021,16 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(
+                        Modifier.height(
+                            when {
+                                useCompactPortraitLayout -> 4.dp
+                                useWideLandscapeLayout || isLandscape -> 8.dp
+                                windowHeightDp < 800.dp -> 16.dp
+                                else -> 28.dp
+                            }
+                        )
+                    )
 
                     // 封面
                     BoxWithConstraints(
@@ -3008,7 +3047,17 @@ fun NowPlayingScreen(
                                 maxHeight * 0.42f
                             )
                             isLandscape -> minOf(windowWidthDp * 0.45f, maxHeight * 0.5f, maxWidth)
-                            else -> minOf(maxWidth * 0.6f, maxHeight * 0.65f)
+                            else -> {
+                                val widthFraction = when {
+                                    useCompactPortraitLayout || windowHeightDp < 720.dp -> 0.60f
+                                    windowHeightDp < 800.dp -> 0.78f
+                                    else -> 1f
+                                }
+                                minOf(
+                                    maxWidth * widthFraction,
+                                    windowHeightDp * if (useCompactPortraitLayout) 0.36f else 0.42f
+                                )
+                            }
                         }
                         val coverRequestSizePx = with(LocalDensity.current) {
                             coverSize.roundToPx().coerceAtLeast(256)
@@ -3027,7 +3076,7 @@ fun NowPlayingScreen(
                                         ),
                                         animatedVisibilityScope = this@AnimatedContent
                                     )
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         color = if (currentCoverUrl != null) {
                                             Color.Transparent
@@ -3125,87 +3174,133 @@ fun NowPlayingScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(
+                        Modifier.height(
+                            when {
+                                useCompactPortraitLayout || isLandscape -> 12.dp
+                                windowHeightDp < 800.dp -> 16.dp
+                                else -> 24.dp
+                            }
+                        )
+                    )
 
                     // 标题
                     AnimatedVisibility(
                         visible = contentVisible,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        modifier = Modifier.fillMaxWidth(),
                         enter = slideInVertically(
                             animationSpec = tween(durationMillis = 400, delayMillis = 150),
                             initialOffsetY = { it / 4 }
                         ) + fadeIn(animationSpec = tween(durationMillis = 400, delayMillis = 150))
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            BoxWithConstraints {
-                                NowPlayingSongTitle(
-                                    text = currentSong?.customName ?: currentSong?.name ?: "",
-                                    marqueeEnabled = nowPlayingSongTitleMarqueeEnabled,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = targetNowPlayingColorScheme.onSurface,
-                                    modifier = Modifier
-                                        .widthIn(max = maxWidth)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .combinedClickable(
-                                            onClick = {},
-                                            onLongClick = { showSongNameMenu = true }
-                                        )
-                                )
-                                DropdownMenu(
-                                    expanded = showSongNameMenu,
-                                    onDismissRequest = { showSongNameMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_copy_song_name)) },
-                                        onClick = {
-                                            val displayName = currentSong?.customName ?: currentSong?.name
-                                            displayName?.let { text ->
-                                                screenScope.launch {
-                                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("text", text)))
-                                                }
-                                            }
-                                            showSongNameMenu = false
-                                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                horizontalAlignment = if (useWideLandscapeLayout) {
+                                    Alignment.CenterHorizontally
+                                } else {
+                                    Alignment.Start
+                                }
+                            ) {
+                                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                                    val titleModifier = if (useWideLandscapeLayout) {
+                                        Modifier
+                                            .align(Alignment.Center)
+                                            .widthIn(max = maxWidth)
+                                    } else {
+                                        Modifier.fillMaxWidth()
+                                    }
+                                    NowPlayingSongTitle(
+                                        text = currentSong?.customName ?: currentSong?.name ?: "",
+                                        marqueeEnabled = nowPlayingSongTitleMarqueeEnabled,
+                                        style = if (useWideLandscapeLayout) {
+                                            MaterialTheme.typography.headlineSmall
+                                        } else {
+                                            MaterialTheme.typography.titleLarge
+                                        },
+                                        color = targetNowPlayingColorScheme.onSurface,
+                                        modifier = titleModifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .combinedClickable(
+                                                onClick = {},
+                                                onLongClick = { showSongNameMenu = true }
+                                            )
                                     )
+                                    DropdownMenu(
+                                        expanded = showSongNameMenu,
+                                        onDismissRequest = { showSongNameMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_copy_song_name)) },
+                                            onClick = {
+                                                val displayName = currentSong?.customName ?: currentSong?.name
+                                                displayName?.let { text ->
+                                                    screenScope.launch {
+                                                        clipboard.setClipEntry(
+                                                            ClipEntry(ClipData.newPlainText("text", text))
+                                                        )
+                                                    }
+                                                }
+                                                showSongNameMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        text = currentSong?.customArtist ?: currentSong?.artist ?: "",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .then(
+                                                if (useWideLandscapeLayout) {
+                                                    Modifier.align(Alignment.Center)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .sharedElement(
+                                                rememberSharedContentState(
+                                                    key = NowPlayingLyricsSharedTransitionElement.ARTIST.key
+                                                ),
+                                                animatedVisibilityScope = this@AnimatedContent
+                                            )
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .combinedClickable(
+                                                onClick = openCurrentArtist,
+                                                onLongClick = { showArtistMenu = true }
+                                            )
+                                    )
+                                    DropdownMenu(
+                                        expanded = showArtistMenu,
+                                        onDismissRequest = { showArtistMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.action_copy_artist)) },
+                                            onClick = {
+                                                val displayArtist = currentSong?.customArtist
+                                                    ?: currentSong?.artist
+                                                displayArtist?.let { text ->
+                                                    screenScope.launch {
+                                                        clipboard.setClipEntry(
+                                                            ClipEntry(ClipData.newPlainText("text", text))
+                                                        )
+                                                    }
+                                                }
+                                                showArtistMenu = false
+                                            }
+                                        )
+                                    }
                                 }
                             }
-                            Box {
-                                Text(
-                                    text = currentSong?.customArtist ?: currentSong?.artist ?: "",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .sharedElement(
-                                            rememberSharedContentState(
-                                                key = NowPlayingLyricsSharedTransitionElement.ARTIST.key
-                                            ),
-                                            animatedVisibilityScope = this@AnimatedContent
-                                        )
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .combinedClickable(
-                                            onClick = openCurrentArtist,
-                                            onLongClick = { showArtistMenu = true }
-                                        )
-                                )
-                                DropdownMenu(
-                                    expanded = showArtistMenu,
-                                    onDismissRequest = { showArtistMenu = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.action_copy_artist)) },
-                                        onClick = {
-                                            val displayArtist = currentSong?.customArtist ?: currentSong?.artist
-                                            displayArtist?.let { text ->
-                                                screenScope.launch {
-                                                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("text", text)))
-                                                }
-                                            }
-                                            showArtistMenu = false
-                                        }
-                                    )
-                                }
+                            if (!useWideLandscapeLayout) {
+                                Spacer(Modifier.width(8.dp))
+                                nowPlayingFavoriteButton()
                             }
                         }
                     }
@@ -3220,26 +3315,20 @@ fun NowPlayingScreen(
                         mainPlaybackControls()
                     }
 
-                    // 手机/竖屏, 内嵌迷你歌词
+                    // 手机/竖屏封面页只展示当前原文歌词。
                     if (!useWideLandscapeLayout && showCoverPageLyrics && lyrics.isNotEmpty()) {
                         Spacer(Modifier.weight(1f))
 
-                        NowPlayingLyricsPane(
+                        NowPlayingCoverLyricLine(
                             lyrics = plainLyrics,
-                            playbackSessionKey = currentSong?.stableKey(),
                             previewPositionOverrideMs = previewPositionOverrideMs,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(8f),
+                                .height(56.dp)
+                                .clipToBounds(),
                             textColor = MaterialTheme.colorScheme.onBackground,
                             fontSize = scaledLyricFontSize(18f, coverLyricFontScale).sp,
-                            translationFontSize = scaledLyricFontSize(14f, coverTranslationFontScale).sp,
-                            visualSpec = LyricVisualSpec(),
                             lyricOffsetMs = totalOffset,
-                            lyricBlurEnabled = lyricBlurEnabled,
-                            lyricBlurAmount = lyricBlurAmount,
-                            isPlaying = isPlaying && previewPositionOverrideMs == null,
-                            playbackSpeed = playbackSoundState.speed,
                             onLyricClick = { entry ->
                                 seekToLyricSafely(
                                     positionMs = entry.startTimeMs,
@@ -3247,10 +3336,7 @@ fun NowPlayingScreen(
                                     songDurationMs = currentSong?.durationMs ?: 0L
                                 )
                             },
-                            onLyricLongClick = { entry -> lyricShareInitialLine = entry },
-                            showEmbeddedTranslations = showLyricTranslation &&
-                                !usePhoneticTranslation,
-                            translatedLyrics = if (showLyricTranslation) secondaryPlainLyrics else null
+                            onLyricLongClick = { entry -> lyricShareInitialLine = entry }
                         )
                     }
 
@@ -5617,7 +5703,8 @@ private fun NowPlayingProgressSection(
                 activeTint = activeContentColor,
                 durationMs = durationMs,
                 playbackSpeed = playbackSpeed,
-                playbackSessionKey = songKey
+                playbackSessionKey = songKey,
+                waveformEnabled = false
             )
 
             Text(
@@ -5636,6 +5723,64 @@ private fun NowPlayingProgressSection(
                     .fillMaxWidth()
                     .offset(y = if (useWideLandscapeLayout) (-5).dp else (-6).dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingCoverLyricLine(
+    lyrics: List<LyricEntry>,
+    previewPositionOverrideMs: Long?,
+    modifier: Modifier = Modifier,
+    textColor: Color,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    lyricOffsetMs: Long,
+    onLyricClick: (LyricEntry) -> Unit,
+    onLyricLongClick: (LyricEntry) -> Unit
+) {
+    val currentPosition by PlayerManager.playbackPositionFlow.collectAsStateWithLifecycle()
+    val effectivePositionMs = previewPositionOverrideMs ?: currentPosition
+    val currentLine = remember(lyrics, effectivePositionMs, lyricOffsetMs) {
+        resolveNowPlayingCoverLyricLine(
+            lyrics = lyrics,
+            currentPositionMs = effectivePositionMs,
+            lyricOffsetMs = lyricOffsetMs
+        )
+    }
+
+    AnimatedContent(
+        targetState = currentLine,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(durationMillis = 220)) togetherWith
+                fadeOut(animationSpec = tween(durationMillis = 160))
+        },
+        contentAlignment = Alignment.Center,
+        modifier = modifier,
+        label = "cover_lyric_line"
+    ) { displayedLine ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp)
+                .combinedClickable(
+                    enabled = displayedLine != null,
+                    onClick = { displayedLine?.let(onLyricClick) },
+                    onLongClick = { displayedLine?.let(onLyricLongClick) }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            displayedLine?.let { line ->
+                Text(
+                    text = line.text,
+                    color = textColor,
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

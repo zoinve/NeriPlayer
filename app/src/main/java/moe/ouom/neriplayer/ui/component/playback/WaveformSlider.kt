@@ -69,6 +69,8 @@ private const val WAITING_PULSE_ANIMATION_DURATION_NS = 1_400_000_000L
 private const val WAITING_PULSE_RADIUS_SEGMENTS = 4f
 private const val MIN_WAITING_PULSE_SEGMENTS = 1
 private const val MAX_WAITING_PULSE_SEGMENTS = 72
+private const val LINEAR_PROGRESS_STROKE_WIDTH_PX = 4f
+private const val PROGRESS_THUMB_RADIUS_PX = 16f
 private val WaveInactiveStroke = androidx.compose.ui.graphics.drawscope.Stroke(
     width = 4f,
     cap = StrokeCap.Round
@@ -94,7 +96,8 @@ fun WaveformSlider(
     activeTint: Color = MaterialTheme.colorScheme.primary,
     durationMs: Long = 0L,
     playbackSpeed: Float = 1f,
-    playbackSessionKey: String? = null
+    playbackSessionKey: String? = null,
+    waveformEnabled: Boolean = false
 ) {
     val clampedValue = normalizeWaveProgress(value)
     val activeColor = activeTint.copy(alpha = if (enabled) 1f else 0.55f)
@@ -112,7 +115,7 @@ fun WaveformSlider(
 
     val animatedAmplitude by animateFloatAsState(
         targetValue = if (
-            enabled && isPlaying && !isPlaybackWaiting && !isDragging
+            waveformEnabled && enabled && isPlaying && !isPlaybackWaiting && !isDragging
         ) WAVE_AMPLITUDE else 0f,
         animationSpec = tween(durationMillis = 500, easing = LinearEasing),
         label = "amplitude_animation"
@@ -121,11 +124,14 @@ fun WaveformSlider(
     var phase by remember { mutableFloatStateOf(0f) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val animationsEnabled = ValueAnimator.areAnimatorsEnabled()
-    val isWaitingPulseAnimating = animationsEnabled && isPlaybackWaiting && !isDragging
-    val isWaveAnimating =
+    val isWaitingPulseAnimating =
+        waveformEnabled && animationsEnabled && isPlaybackWaiting && !isDragging
+    val isPlaybackProgressAnimating =
         animationsEnabled && enabled && isPlaying && !isPlaybackWaiting && !isDragging
+    val isWaveAnimating =
+        waveformEnabled && isPlaybackProgressAnimating
     val isProgressPredicting = shouldPredictWaveProgress(
-        isWaveAnimating = isWaveAnimating,
+        isWaveAnimating = isPlaybackProgressAnimating,
         isProgressStalled = isProgressStalled,
         isProgressPreviewing = isProgressPreviewing
     )
@@ -151,7 +157,9 @@ fun WaveformSlider(
         isWaveAnimating,
         isProgressPredicting
     ) {
-        if (!isWaitingPulseAnimating && !isWaveAnimating) return@LaunchedEffect
+        if (!isWaitingPulseAnimating && !isWaveAnimating && !isProgressPredicting) {
+            return@LaunchedEffect
+        }
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             waveProgress.resetFrameAnchor()
             val anchorPhase = phase
@@ -165,10 +173,10 @@ fun WaveformSlider(
                 if (isProgressPredicting) {
                     waveProgress.onFrame(frameNs)
                 }
-                phase = if (isWaitingPulseAnimating) {
-                    resolveWaitingPulsePhase(anchorPhase, elapsedNs)
-                } else {
-                    resolveWavePhase(anchorPhase, elapsedNs)
+                phase = when {
+                    isWaitingPulseAnimating -> resolveWaitingPulsePhase(anchorPhase, elapsedNs)
+                    isWaveAnimating -> resolveWavePhase(anchorPhase, elapsedNs)
+                    else -> anchorPhase
                 }
             }
         }
@@ -227,7 +235,7 @@ fun WaveformSlider(
         val progressPx = progressValue * size.width
         val currentPhase = phase
 
-        if (isPlaybackWaiting && !isDragging) {
+        if (waveformEnabled && isPlaybackWaiting && !isDragging) {
             val preferredSpacingPx = 8.dp.toPx()
             val pulseSegmentCount = resolveWaitingPulseSegmentCount(
                 widthPx = size.width,
@@ -262,7 +270,30 @@ fun WaveformSlider(
 
             drawCircle(
                 color = thumbColor,
-                radius = 16f,
+                radius = PROGRESS_THUMB_RADIUS_PX,
+                center = Offset(progressPx, centerY)
+            )
+            return@Canvas
+        }
+
+        if (!waveformEnabled) {
+            drawLine(
+                color = inactiveColor,
+                start = Offset(0f, centerY),
+                end = Offset(size.width, centerY),
+                strokeWidth = LINEAR_PROGRESS_STROKE_WIDTH_PX,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = activeColor,
+                start = Offset(0f, centerY),
+                end = Offset(progressPx, centerY),
+                strokeWidth = LINEAR_PROGRESS_STROKE_WIDTH_PX,
+                cap = StrokeCap.Round
+            )
+            drawCircle(
+                color = thumbColor,
+                radius = PROGRESS_THUMB_RADIUS_PX,
                 center = Offset(progressPx, centerY)
             )
             return@Canvas
@@ -297,7 +328,7 @@ fun WaveformSlider(
         val thumbY = centerY + sin(progressPx * WAVE_FREQUENCY + currentPhase) * animatedAmplitude
         drawCircle(
             color = thumbColor,
-            radius = 16f,
+            radius = PROGRESS_THUMB_RADIUS_PX,
             center = Offset(progressPx, thumbY)
         )
     }
@@ -398,7 +429,7 @@ internal class WaveProgressPredictor(initialValue: Float) {
     private var hasPendingAnchor = true
     private var wasAnimating = false
 
-    var currentValue = anchorValue
+    var currentValue by mutableFloatStateOf(anchorValue)
         private set
 
     fun updateTarget(
