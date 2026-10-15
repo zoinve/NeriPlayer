@@ -2,6 +2,7 @@ package moe.ouom.neriplayer.core.player.resolver.netease
 
 import kotlinx.coroutines.launch
 import moe.ouom.neriplayer.core.api.netease.NeteaseScrobbleReporter
+import moe.ouom.neriplayer.core.api.netease.NeteaseRecentPlayReporter
 import moe.ouom.neriplayer.core.di.AppContainer
 import moe.ouom.neriplayer.core.logging.NPLogger
 import moe.ouom.neriplayer.core.player.PlayerManager
@@ -10,7 +11,7 @@ import moe.ouom.neriplayer.data.model.SongItem
 /**
  * 网易云听歌上报入口。
  *
- * 每首歌自然播放结束 (STATE_ENDED) 后调用 [reportNeteaseScrobbleIfNeeded]，
+ * 切歌、自然结束或单曲循环回绕时调用 [reportNeteaseScrobbleIfNeeded]，
  * 把这首歌以 PLV + PLD 记录上报到网易云，使其计入用户网易云听歌排行。
  *
  * 仅在以下条件下上报：
@@ -18,24 +19,32 @@ import moe.ouom.neriplayer.data.model.SongItem
  * - 网易云已登录 (MUSIC_U 存在)
  * - 歌曲有合法的网易云歌曲 ID
  */
-internal fun PlayerManager.reportNeteaseScrobbleIfNeeded(finishedSong: SongItem?) {
-    val song = finishedSong ?: return
+internal fun PlayerManager.reportNeteaseScrobbleIfNeeded(snapshot: NeteaseScrobbleSnapshot?) {
+    val song = snapshot?.song ?: return
     if (!isNeteaseScrobbleCandidate(song)) return
 
     val client = AppContainer.neteaseClient
     if (!client.hasLogin()) return
 
     val cookies = runCatching { client.getCookies() }.getOrNull() ?: return
-    val musicU = cookies["MUSIC_U"]?.takeIf { it.isNotBlank() } ?: return
+    if (cookies["MUSIC_U"].isNullOrBlank()) return
 
     val songId = resolveNeteaseScrobbleSongId(song) ?: return
-    val durationMs = song.durationMs.coerceAtLeast(0L)
+    val durationMs = maxOf(song.durationMs, _playbackDurationMs.value).coerceAtLeast(0L)
     val audioInfo = currentPlaybackAudioInfoFlow.value
     val bitrate = audioInfo?.bitrateKbps?.coerceAtLeast(1) ?: 320
     val level = resolveNeteaseScrobbleLevel(audioInfo?.qualityKey)
-    val playedMs = durationMs
+    val playedMs = snapshot.playedMs.coerceIn(0L, durationMs)
+    if (playedMs < 1_000L) return
 
     val scope = ioScope
+    // Preserve playback-exit order even if individual network calls are slow.
+    NeteaseRecentPlayReporter.enqueue(
+        scope = scope,
+        cookies = cookies,
+        songId = songId,
+        sourceId = song.albumId.takeIf { it > 0L }?.toString() ?: songId.toString()
+    )
     scope.launch {
         val success = NeteaseScrobbleReporter.report(
             cookies = cookies,

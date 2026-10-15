@@ -307,6 +307,9 @@ internal fun PlayerManager.initializeImpl(
         lastStatePersistAtMs = 0L
         lastLongFormPlaybackProgressPersistAtMs = 0L
         playbackStatsTracker = PlaybackStatsTracker()
+        neteaseScrobbleTracker = moe.ouom.neriplayer.core.player.resolver.netease.NeteaseScrobbleTracker(
+            SystemClock::elapsedRealtime
+        )
         playbackStatsPersistJob = null
         val initialPlaybackPreferences =
             startupPlaybackPreferences ?: readPlaybackPreferenceSnapshotSync(app)
@@ -704,6 +707,7 @@ internal fun PlayerManager.initializeImpl(
                     return
                 }
                 _isPlayingFlow.value = isPlaying
+                neteaseScrobbleTracker.onPlayingChanged(isPlaying)
                 LyriconManager.setPlaybackState(isPlaying)
                 if (!isPlaying) {
                     syncPlaybackStatsPlayingState(

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.ouom.neriplayer.core.di.AppContainer
+import moe.ouom.neriplayer.core.api.netease.NeteaseRecentPlayReporter
 import moe.ouom.neriplayer.core.logging.NPLogger
 import moe.ouom.neriplayer.data.auth.common.SavedCookieAuthState
 import moe.ouom.neriplayer.data.history.toSongItem
@@ -105,8 +106,9 @@ class RecentViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             combine(
                 neteaseCookieRepo.authHealthFlow,
-                playHistoryRepo.historyFlow
-            ) { health, history ->
+                playHistoryRepo.historyFlow,
+                NeteaseRecentPlayReporter.updates
+            ) { health, history, _ ->
                 Pair(health.state, history)
             }.collect { (authState, history) ->
                 val loggedIn = authState != SavedCookieAuthState.Missing &&
@@ -188,6 +190,8 @@ class RecentViewModel(application: Application) : AndroidViewModel(application) 
                 when (source) {
                     RecentDataSource.NETEASE_RECENT_PLAY -> {
                         val entries = parseNeteaseRecentPlaySongs(raw)
+                        val code = runCatching { org.json.JSONObject(raw).optInt("code", -1) }.getOrDefault(-1)
+                        NPLogger.d("NERI-Recent", "云端最近播放读取: code=$code, count=${entries.size}")
                         _uiState.value = _uiState.value.copy(
                             recentEntries = entries,
                             isLoading = false,

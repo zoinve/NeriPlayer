@@ -150,6 +150,8 @@ import moe.ouom.neriplayer.core.player.quality.effectiveNeteaseQuality
 import moe.ouom.neriplayer.core.player.quality.effectiveYouTubeQuality
 import moe.ouom.neriplayer.core.player.playback.PlaybackStatsSnapshot
 import moe.ouom.neriplayer.core.player.playback.PlaybackStatsTracker
+import moe.ouom.neriplayer.core.player.resolver.netease.NeteaseScrobbleTracker
+import moe.ouom.neriplayer.core.player.resolver.netease.reportNeteaseScrobbleIfNeeded
 import moe.ouom.neriplayer.core.player.playback.playBiliVideoPartsImpl
 import moe.ouom.neriplayer.core.player.playback.playImpl
 import moe.ouom.neriplayer.core.player.playback.playPlaylistImpl
@@ -630,6 +632,7 @@ object PlayerManager {
     internal val _playbackSoundState = MutableStateFlow(PlaybackSoundState())
     val playbackSoundStateFlow: StateFlow<PlaybackSoundState> = _playbackSoundState
     internal var playbackStatsTracker = PlaybackStatsTracker()
+    internal var neteaseScrobbleTracker = NeteaseScrobbleTracker(SystemClock::elapsedRealtime)
 
     /** 本地歌单快照, 供收藏状态和歌单选择弹窗使用 */
     internal val _playlistsFlow = MutableStateFlow<List<LocalPlaylist>>(emptyList())
@@ -709,7 +712,13 @@ object PlayerManager {
         )
     }
 
-    internal fun setCurrentSongForPlayback(song: SongItem?, syncLyricon: Boolean = true) {
+    internal fun setCurrentSongForPlayback(
+        song: SongItem?,
+        syncLyricon: Boolean = true,
+        restartScrobble: Boolean = false
+    ) {
+        // Capture the outgoing session before replacing its duration/audio metadata.
+        reportNeteaseScrobbleIfNeeded(neteaseScrobbleTracker.onSongChanged(song, restartScrobble))
         val previousSong = _currentSongFlow.value
         if (previousSong != null && !previousSong.sameIdentityAs(song)) {
             persistLongFormPlaybackProgress(
@@ -2164,6 +2173,7 @@ object PlayerManager {
         playing: Boolean,
         reason: String
     ) {
+        neteaseScrobbleTracker.onPlayingChanged(playing)
         val snapshot = synchronized(playbackStatsTracker) {
             playbackStatsTracker.onPlayingChanged(playing)
         }

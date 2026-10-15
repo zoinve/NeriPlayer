@@ -539,7 +539,7 @@ private fun PlayerManager.resolveListenTogetherNextIndex(allowWrap: Boolean): In
 internal fun PlayerManager.handleTrackEnded() {
     clearPendingSeekPosition()
     val finishedSong = _currentSongFlow.value
-    reportNeteaseScrobbleIfNeeded(finishedSong)
+    reportNeteaseScrobbleIfNeeded(neteaseScrobbleTracker.onTrackEnded())
     val finishedDurationMs = maxOf(
         finishedSong?.durationMs?.coerceAtLeast(0L) ?: 0L,
         _playbackDurationMs.value
@@ -854,7 +854,7 @@ internal fun PlayerManager.playAtIndex(
     val previousSong = _currentSongFlow.value
     val retainCurrentAudioInfo = commandSource == PlaybackCommandSource.REMOTE_SYNC &&
         previousSong?.sameIdentityAs(song) == true
-    setCurrentSongForPlayback(song, syncLyricon = false)
+    setCurrentSongForPlayback(song, syncLyricon = false, restartScrobble = true)
     _currentMediaUrl.value = null
     if (!retainCurrentAudioInfo) {
         _currentPlaybackAudioInfo.value = null
@@ -1490,7 +1490,9 @@ internal fun PlayerManager.handleRepeatOneTrackLooped(oldPositionMs: Long, newPo
         }
     )
     val finishedSong = _currentSongFlow.value
-    reportNeteaseScrobbleIfNeeded(finishedSong)
+    reportNeteaseScrobbleIfNeeded(neteaseScrobbleTracker.onTrackEnded())
+    // Native repeat does not necessarily emit a new isPlaying callback.
+    neteaseScrobbleTracker.onPlayingChanged(player.isPlaying)
     val finishedDurationMs = maxOf(
         finishedSong?.durationMs?.coerceAtLeast(0L) ?: 0L,
         _playbackDurationMs.value

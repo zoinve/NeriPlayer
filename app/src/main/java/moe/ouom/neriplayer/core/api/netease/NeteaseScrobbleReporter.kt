@@ -554,7 +554,7 @@ object NeteaseScrobbleReporter {
 
             NPLogger.d(
                 "NERI-NeteaseScrobble",
-                "上报成功: songId=$songId, playedMs=$playedMs, totalMs=$totalTimeMs"
+                "PLV/PLD 文件接收成功（未验证云端入库）: songId=$songId, playedMs=$playedMs, totalMs=$totalTimeMs"
             )
             return true
         } catch (e: Exception) {
