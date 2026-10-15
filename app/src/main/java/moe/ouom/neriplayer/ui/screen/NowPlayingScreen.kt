@@ -2664,9 +2664,15 @@ fun NowPlayingScreen(
 
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         SharedTransitionLayout {
+            val lyricsTransition = moe.ouom.neriplayer.ui.screen.host.rememberHostPredictiveBackTransition(
+                targetState = showLyricsScreen,
+                backEnabled = showLyricsScreen,
+                backTargetState = false,
+                onBack = { onShowLyricsScreenChange(false) },
+                label = "lyrics_transition"
+            )
             Box(modifier = Modifier.fillMaxSize()) {
-                AnimatedContent(
-                    targetState = showLyricsScreen,
+                lyricsTransition.AnimatedContent(
                     transitionSpec = {
                         fadeIn(
                             animationSpec = tween(
@@ -2679,8 +2685,7 @@ fun NowPlayingScreen(
                                 easing = LinearEasing
                             )
                         )
-                    },
-                    label = "lyrics_transition"
+                    }
                 ) { isLyricsMode ->
                     if (isLyricsMode) {
                         // 歌词全屏页面

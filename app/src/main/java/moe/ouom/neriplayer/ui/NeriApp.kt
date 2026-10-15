@@ -37,7 +37,6 @@ import android.view.PixelCopy
 import android.view.View
 import android.view.ViewTreeObserver
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibility
@@ -201,6 +200,9 @@ import moe.ouom.neriplayer.ui.component.playback.NeriMiniPlayerDefaults
 import moe.ouom.neriplayer.ui.component.playback.resolvePlaybackWaiting
 import moe.ouom.neriplayer.ui.component.common.ThemeRevealOverlay
 import moe.ouom.neriplayer.ui.component.common.blockUnderlyingTouches
+import moe.ouom.neriplayer.ui.component.common.NowPlayingBackLayer
+import moe.ouom.neriplayer.ui.component.common.rememberPredictiveDismissState
+import moe.ouom.neriplayer.ui.component.common.rememberRevealsUnderlying
 import moe.ouom.neriplayer.ui.effect.glass.AdvancedGlassController
 import moe.ouom.neriplayer.ui.effect.glass.AdvancedGlassHost
 import moe.ouom.neriplayer.ui.effect.glass.AdvancedGlassNavigationHandoff
@@ -1455,6 +1457,12 @@ private fun NeriAppContent(
     )
     var showNowPlaying by rememberSaveable { mutableStateOf(false) }
     var showNowPlayingLyrics by rememberSaveable { mutableStateOf(false) }
+    val nowPlayingDismissState = rememberPredictiveDismissState()
+    val revealsNowPlayingUnderlying = rememberRevealsUnderlying(nowPlayingDismissState)
+    var nowPlayingMounted by remember { mutableStateOf(false) }
+    LaunchedEffect(showNowPlaying) {
+        if (showNowPlaying) nowPlayingDismissState.reset()
+    }
     var currentPlaybackSourceRoute by rememberSaveable { mutableStateOf<String?>(null) }
     var restoreLyricsAfterAlbumBack by rememberSaveable { mutableStateOf(false) }
     var lyricsAlbumRouteObserved by rememberSaveable { mutableStateOf(false) }
@@ -3396,7 +3404,7 @@ private fun NeriAppContent(
                     alwaysUseNewTabStyle = alwaysUseNewTabStyle
                 )
 
-                val isMiniPlayerVisible = currentSong != null && !showNowPlaying
+                val isMiniPlayerVisible = currentSong != null && (!showNowPlaying || revealsNowPlayingUnderlying)
                 val isPlaybackControlPlaying by PlayerManager.playbackControlPlayingFlow.collectAsStateWithLifecycle()
                 val isAudioRouteMuted by PlayerManager.audioRouteMuteSuppressedFlow
                     .collectAsStateWithLifecycle()
@@ -3440,7 +3448,7 @@ private fun NeriAppContent(
                         },
                         bottomBar = {
                             val bottomBarVisibilityProgress by animateFloatAsState(
-                                targetValue = if (showNowPlaying) 0f else 1f,
+                                targetValue = if (showNowPlaying && !revealsNowPlayingUnderlying) 0f else 1f,
                                 animationSpec = tween(
                                     durationMillis = if (showNowPlaying) 220 else 280,
                                     easing = FastOutSlowInEasing
@@ -4269,7 +4277,7 @@ private fun NeriAppContent(
                                 }
 
                                 AnimatedVisibility(
-                                    visible = currentSong != null && !showNowPlaying,
+                                    visible = currentSong != null && (!showNowPlaying || revealsNowPlayingUnderlying),
                                     modifier = Modifier
                                         .align(Alignment.BottomStart)
                                         .padding(
@@ -4320,8 +4328,10 @@ private fun NeriAppContent(
                     ) + fadeOut(animationSpec = tween(durationMillis = 150))
                 ) {
                     DisposableEffect(Unit) {
+                        nowPlayingMounted = true
                         latestOnNowPlayingVisibilityChanged(true)
                         onDispose {
+                            nowPlayingMounted = false
                             latestOnNowPlayingVisibilityChanged(false)
                         }
                     }
@@ -4342,15 +4352,13 @@ private fun NeriAppContent(
                         paletteStyle = themePaletteStyle,
                         colorSpec = themeColorSpec
                     ) {
-                        BackHandler { showNowPlaying = false }
-
                         val nowPlayingQueue by PlayerManager.currentQueueFlow.collectAsStateWithLifecycle()
                         val nowPlayingCoverUrl = currentCoverUrl
 
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .blockUnderlyingTouches()
+                        NowPlayingBackLayer(
+                            state = nowPlayingDismissState,
+                            enabled = showNowPlaying,
+                            onDismiss = { showNowPlaying = false }
                         ) {
                             val coverBlurAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                             val hasCoverBlur =

@@ -192,8 +192,6 @@ fun LyricsScreen(
     animatedContentScope: androidx.compose.animation.AnimatedContentScope? = null,
     offlineMode: Boolean = false,
 ) {
-    // 处理返回键
-    androidx.activity.compose.BackHandler(onBack = onNavigateBack)
     val lyricFontScale = lyricFontScales.lyricsPageLyric
     val translationFontScale = lyricFontScales.lyricsPageTranslation
 
