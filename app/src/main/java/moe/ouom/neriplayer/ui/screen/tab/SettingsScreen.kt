@@ -2224,6 +2224,8 @@ fun SettingsScreen(
                 onBack = ::navigateBackFromActiveSettingsPage,
                 listState = detailListStates.getValue(selectedPage),
                 topAppBarState = detailTopAppBarStates.getValue(selectedPage),
+                detailListStateForPage = { detailListStates.getValue(it) },
+                detailTopAppBarStateForPage = { detailTopAppBarStates.getValue(it) },
                 splitLayout = isSettingsSplitLayout,
                 showSplitDetailBackButton = settingsPageBackTarget != null,
                 selectedPage = selectedPage,

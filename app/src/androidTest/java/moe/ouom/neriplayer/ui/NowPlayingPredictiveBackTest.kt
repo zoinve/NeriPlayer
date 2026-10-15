@@ -9,6 +9,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +27,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import moe.ouom.neriplayer.ui.component.common.NowPlayingBackLayer
+import moe.ouom.neriplayer.ui.component.common.NowPlayingOverlayGuard
+import androidx.compose.runtime.DisposableEffect
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import moe.ouom.neriplayer.ui.component.common.PredictiveDismissState
 import moe.ouom.neriplayer.ui.screen.host.rememberHostPredictiveBackTransition
 import org.junit.Assert.*
@@ -44,14 +51,24 @@ class NowPlayingPredictiveBackTest {
     private var lyricCount = 0
     private var backgroundClicks = 0
     private var lyricFraction = 1f
+    private var mounted by mutableStateOf(false)
+    private lateinit var navigation: NavHostController
     private val dispatcher get() = composeRule.activity.onBackPressedDispatcher
 
     private fun setHost() {
         composeRule.setContent {
             LaunchedEffect(open) { if (open) dismiss.reset() }
             Box(Modifier.fillMaxSize().testTag("root")) {
+                navigation = rememberNavController()
+                NavHost(navigation, "home") {
+                    composable("home") {}
+                    composable("detail") {}
+                }
+                LaunchedEffect(Unit) { navigation.navigate("detail") }
                 Box(Modifier.fillMaxSize().clickable { backgroundClicks++ })
-                AnimatedVisibility(visible = open, exit = fadeOut(tween(300))) {
+                NowPlayingOverlayGuard(active = open || mounted, exiting = mounted && !open) {
+                AnimatedVisibility(visible = open, exit = slideOutVertically(tween(1000)) { it } + fadeOut(tween(1000))) {
+                    DisposableEffect(Unit) { mounted = true; onDispose { mounted = false } }
                     NowPlayingBackLayer(dismiss, open, { rootCount++; open = false }) {
                         val transition = rememberHostPredictiveBackTransition(
                             targetState = lyrics,
@@ -70,6 +87,7 @@ class NowPlayingPredictiveBackTest {
                         transition.AnimatedContent { Text(if (it) "Lyrics" else "Player") }
                         BackHandler(enabled = modal) { modal = false }
                     }
+                }
                 }
             }
         }
@@ -122,7 +140,7 @@ class NowPlayingPredictiveBackTest {
         finish()
         assertEquals(1, rootCount); assertFalse(open)
         assertEquals(0.7f, dismiss.progress, 0.001f)
-        composeRule.mainClock.advanceTimeBy(600)
+        composeRule.mainClock.advanceTimeBy(1200)
         composeRule.runOnIdle { open = true }
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
@@ -133,8 +151,19 @@ class NowPlayingPredictiveBackTest {
         modal = false; lyrics = false; setHost(); start(0.8f)
         composeRule.mainClock.autoAdvance = false
         finish()
+        composeRule.mainClock.advanceTimeBy(400)
         composeRule.onNodeWithTag("root").performTouchInput { click(Offset(1f, 1f)) }
         assertEquals(0, backgroundClicks)
+        composeRule.mainClock.autoAdvance = true
+    }
+    @Test fun repeatedBackDuringRealSlideExitCannotPopUnderlyingNavigation() {
+        modal = false; lyrics = false; setHost()
+        composeRule.mainClock.autoAdvance = false
+        finish()
+        composeRule.mainClock.advanceTimeBy(400)
+        finish()
+        assertEquals(1, rootCount)
+        assertEquals("detail", navigation.currentDestination?.route)
         composeRule.mainClock.autoAdvance = true
     }
 }

@@ -459,6 +459,8 @@ internal fun MiuixSettingsResponsiveDetailScaffold(
     homeTitle: @Composable () -> Unit,
     homeContent: LazyListScope.() -> Unit,
     detailContent: (LazyListScope.(SettingsPage) -> Unit)? = null,
+    detailListStateForPage: (SettingsPage) -> LazyListState = { listState },
+    detailTopAppBarStateForPage: (SettingsPage) -> TopAppBarState = { topAppBarState },
     content: LazyListScope.() -> Unit
 ) {
     if (!splitLayout) {
@@ -508,8 +510,8 @@ internal fun MiuixSettingsResponsiveDetailScaffold(
                     MiuixSettingsDetailScaffold(
                         title = title,
                         onBack = onBack,
-                        listState = listState,
-                        topAppBarState = topAppBarState,
+                        listState = detailListStateForPage(selectedPage),
+                        topAppBarState = detailTopAppBarStateForPage(selectedPage),
                         showBackButton = showSplitDetailBackButton
                     ) {
                         if (detailContent == null) {
@@ -549,8 +551,8 @@ internal fun MiuixSettingsResponsiveDetailScaffold(
                                 MiuixSettingsDetailScaffold(
                                     title = stringResource(page.titleRes),
                                     onBack = onBack,
-                                    listState = listState,
-                                    topAppBarState = topAppBarState,
+                                    listState = detailListStateForPage(page),
+                                    topAppBarState = detailTopAppBarStateForPage(page),
                                     showBackButton = showSplitDetailBackButton
                                 ) {
                                     if (detailContent == null) {

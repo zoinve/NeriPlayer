@@ -201,6 +201,7 @@ import moe.ouom.neriplayer.ui.component.playback.resolvePlaybackWaiting
 import moe.ouom.neriplayer.ui.component.common.ThemeRevealOverlay
 import moe.ouom.neriplayer.ui.component.common.blockUnderlyingTouches
 import moe.ouom.neriplayer.ui.component.common.NowPlayingBackLayer
+import moe.ouom.neriplayer.ui.component.common.NowPlayingOverlayGuard
 import moe.ouom.neriplayer.ui.component.common.rememberPredictiveDismissState
 import moe.ouom.neriplayer.ui.component.common.rememberRevealsUnderlying
 import moe.ouom.neriplayer.ui.effect.glass.AdvancedGlassController
@@ -3516,9 +3517,21 @@ private fun NeriAppContent(
                                         .fillMaxSize()
                                         .captureAdvancedGlassBackdrop(contentGlassBackdrop)
                                 ) {
+                                    MainTabBackStackLayers(predictiveBack = {
+                                    MainTabPredictiveBackHandler(
+                                        navController = navController,
+                                        transitionState = mainTabTransitionState,
+                                        selectedRoute = selectedMainTabRoute,
+                                        enabled = !showNowPlaying && !nowPlayingMounted &&
+                                            pendingMainTabRoute == null,
+                                        onBackCommitted = { selectedMainTabRoute = it }
+                                    )
+                                    }, retainedTabs = {
                                     MainTabLayerHost(
                                         selectedRoute = selectedMainTabRoute,
                                         transitionState = mainTabTransitionState,
+                                        backHandlingEnabled = currentRoute == selectedMainTabRoute &&
+                                            !showNowPlaying && !nowPlayingMounted,
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .onSizeChanged { size ->
@@ -3550,6 +3563,7 @@ private fun NeriAppContent(
                                             RenderMainTabRoute(route)
                                         }
                                     )
+                                    }, navigation = {
                                     AdvancedGlassNavigationHandoff(
                                         enabled = shouldUseAdvancedGlassNavigationHandoff(
                                             visibleNavigationRoutes
@@ -4274,6 +4288,7 @@ private fun NeriAppContent(
                                 }
                                         }
                                     }
+                                    })
                                 }
 
                                 AnimatedVisibility(
@@ -4316,6 +4331,10 @@ private fun NeriAppContent(
                     }
                 }
 
+                NowPlayingOverlayGuard(
+                    active = showNowPlaying || nowPlayingMounted,
+                    exiting = nowPlayingMounted && !showNowPlaying
+                ) {
                 AnimatedVisibility(
                     visible = showNowPlaying,
                     enter = slideInVertically(
@@ -4619,6 +4638,8 @@ private fun NeriAppContent(
                             }
                         }
                     }
+                }
+
                 }
 
                 val revealOrigin = themeRevealOriginWindow

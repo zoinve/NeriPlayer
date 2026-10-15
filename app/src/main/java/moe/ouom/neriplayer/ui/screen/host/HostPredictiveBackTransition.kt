@@ -11,8 +11,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import moe.ouom.neriplayer.ui.component.common.LocalPredictiveBackOwnership
+import moe.ouom.neriplayer.ui.component.common.PredictiveBackOwnership
 
-private data class HostBackGesture<S>(val origin: S, val target: S, val progress: Float)
+private data class HostBackGesture<S>(
+    val origin: S, val target: S, val progress: Float, val owner: PredictiveBackOwnership
+)
 
 // Adapted from upstream 0dfa1d90, with stale navigation ownership protection.
 @Composable internal fun <S> rememberHostPredictiveBackTransition(
@@ -27,16 +31,20 @@ private data class HostBackGesture<S>(val origin: S, val target: S, val progress
     val currentEnabled by rememberUpdatedState(backEnabled)
     val currentSeekEnabled by rememberUpdatedState(seekEnabled)
     val currentOnBack by rememberUpdatedState(onBack)
-    PredictiveBackHandler(backEnabled) { events ->
+    val ownership = LocalPredictiveBackOwnership.current
+    val currentOwnership by rememberUpdatedState(ownership)
+    PredictiveBackHandler(backEnabled && ownership.enabled) { events ->
         val origin = currentTarget
         val backTarget = currentBackTarget
+        val originOwner = currentOwnership
         val seek = currentSeekEnabled
-        fun ownsGesture() = currentEnabled && currentTarget == origin && currentBackTarget == backTarget
+        fun ownsGesture() = currentEnabled && currentTarget == origin && currentBackTarget == backTarget &&
+            currentOwnership === originOwner && currentOwnership.enabled
         var seeked = false
         try {
             events.collect { event ->
                 if (ownsGesture() && seek) {
-                    gesture = HostBackGesture(origin, backTarget, event.progress.coerceIn(0f, 1f))
+                    gesture = HostBackGesture(origin, backTarget, event.progress.coerceIn(0f, 1f), originOwner)
                     seeked = true
                 } else gesture = null
             }
@@ -47,7 +55,10 @@ private data class HostBackGesture<S>(val origin: S, val target: S, val progress
             throw cancelled
         }
     }
-    val active = gesture?.takeIf { backEnabled && it.origin == targetState && it.target == backTargetState }
+    val active = gesture?.takeIf {
+        backEnabled && ownership.enabled && it.owner === ownership &&
+            it.origin == targetState && it.target == backTargetState
+    }
     if (active != null) {
         LaunchedEffect(active) { state.seekTo(active.progress, active.target) }
     } else {

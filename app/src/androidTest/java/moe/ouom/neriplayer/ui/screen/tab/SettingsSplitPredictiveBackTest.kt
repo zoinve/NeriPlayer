@@ -10,6 +10,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.material3.TopAppBarState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,17 +37,26 @@ class SettingsSplitPredictiveBackTest {
     private var backs = 0
     private lateinit var homeList: LazyListState
     private lateinit var detailList: LazyListState
+    private var distinctPages = false
+    private val pageLists = mutableMapOf<SettingsPage, LazyListState>()
+    private val pageBars = mutableMapOf<SettingsPage, TopAppBarState>()
     private val dispatcher get() = composeRule.activity.onBackPressedDispatcher
     private fun setHost() {
         composeRule.setContent {
             homeList = rememberLazyListState(7, 13)
             detailList = rememberLazyListState(5, 11)
+            SettingsPage.entries.forEach { value ->
+                pageLists[value] = rememberLazyListState(if (value == SettingsPage.Playback) 3 else 0, 33)
+                pageBars[value] = rememberTopAppBarState()
+            }
             MaterialTheme {
                 MiuixSettingsResponsiveDetailScaffold(
                     title = page.name,
                     onBack = { backs++; page = page.backTargetPage() ?: page },
-                    listState = detailList,
-                    topAppBarState = rememberTopAppBarState(),
+                    listState = if (distinctPages) pageLists.getValue(page) else detailList,
+                    topAppBarState = pageBars.getValue(page),
+                    detailListStateForPage = { if (distinctPages) pageLists.getValue(it) else detailList },
+                    detailTopAppBarStateForPage = { pageBars.getValue(it) },
                     splitLayout = true,
                     selectedPage = page,
                     predictiveBackEnabled = page.backTargetPage() != null,
@@ -57,8 +67,8 @@ class SettingsSplitPredictiveBackTest {
                         items(40) { Box(Modifier.height(100.dp)) }
                     },
                     detailContent = { shown ->
-                        items(40) { index ->
-                            Text("$shown-$index", Modifier.height(100.dp).testTag("detail-${shown.name}-$index"))
+                        items(if (distinctPages && shown == SettingsPage.UsbExclusive) 2 else if (distinctPages) 5 else 40) { index ->
+                            Text("$shown-$index", Modifier.height(if (distinctPages) 1000.dp else 100.dp).testTag("detail-${shown.name}-$index"))
                         }
                     },
                     content = {}
@@ -109,5 +119,27 @@ class SettingsSplitPredictiveBackTest {
         composeRule.onAllNodesWithTag("detail-General-5").assertCountEquals(0)
         composeRule.onAllNodesWithTag("detail-Accounts-5").assertCountEquals(1)
         composeRule.onAllNodesWithTag("left-pane").assertCountEquals(1)
+    }
+    @Test fun unequalPageLengthsKeepSeparateSavedScrollThroughPreviewCancelAndCommit() {
+        distinctPages = true
+        setHost()
+        val usb = pageLists.getValue(SettingsPage.UsbExclusive)
+        val playback = pageLists.getValue(SettingsPage.Playback)
+        val usbBefore = usb.firstVisibleItemIndex to usb.firstVisibleItemScrollOffset
+        val parentBefore = playback.firstVisibleItemIndex to playback.firstVisibleItemScrollOffset
+        assertEquals(3, parentBefore.first)
+        start()
+        composeRule.onAllNodesWithTag("detail-Playback-3").assertCountEquals(1)
+        assertEquals(usbBefore, usb.firstVisibleItemIndex to usb.firstVisibleItemScrollOffset)
+        assertEquals(parentBefore, playback.firstVisibleItemIndex to playback.firstVisibleItemScrollOffset)
+        composeRule.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+        composeRule.waitForIdle()
+        assertEquals(usbBefore, usb.firstVisibleItemIndex to usb.firstVisibleItemScrollOffset)
+        start()
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals(SettingsPage.Playback, page)
+        assertEquals(parentBefore, playback.firstVisibleItemIndex to playback.firstVisibleItemScrollOffset)
+        assertEquals(usbBefore, usb.firstVisibleItemIndex to usb.firstVisibleItemScrollOffset)
     }
 }
