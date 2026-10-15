@@ -91,6 +91,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -109,6 +110,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -120,6 +122,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -140,6 +143,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -163,6 +167,7 @@ import moe.ouom.neriplayer.data.local.media.LocalSongSupport
 import moe.ouom.neriplayer.core.startup.player.PlayerStartupBootstrapper
 import moe.ouom.neriplayer.core.startup.player.PlayerStartupAudioFocusRefresher
 import moe.ouom.neriplayer.core.startup.player.PlayerStartupHistoryRecorder
+import moe.ouom.neriplayer.core.startup.player.PlayerStartupServicePlanner
 import moe.ouom.neriplayer.core.startup.player.PlayerStartupServiceSyncCoordinator
 import moe.ouom.neriplayer.core.startup.theme.StartupThemeResolver
 import moe.ouom.neriplayer.data.model.displayArtist
@@ -1726,9 +1731,16 @@ private fun NeriAppContent(
         }
     }
 
+    val currentBootstrapServiceStart by rememberUpdatedState {
+        PlayerStartupServicePlanner.plan(
+            hasItems = PlayerManager.hasItems(),
+            shouldBootstrapPlaybackService = PlayerManager.shouldBootstrapPlaybackServiceOnAppLaunch(),
+            preemptAudioFocus = preemptAudioFocus,
+            allowMixedPlayback = allowMixedPlayback
+        )
+    }
     val serviceSyncCoordinator = remember(context) {
         PlayerStartupServiceSyncCoordinator(
-            awaitUiFrame = { withFrameNanos { } },
             isServiceReadyForPassiveLocalPlaybackSync = AudioPlayerService::isReadyForPassiveLocalPlaybackSync,
             hasItems = PlayerManager::hasItems,
             hasLocalCurrentSong = {
@@ -1739,6 +1751,7 @@ private fun NeriAppContent(
             isUsbExclusivePlaybackActiveForForegroundService =
                 PlayerManager::isUsbExclusivePlaybackActiveForForegroundService,
             shouldRunPlaybackServiceInForeground = PlayerManager::shouldRunPlaybackServiceInForeground,
+            currentBootstrapServiceStart = { currentBootstrapServiceStart() },
             isServiceInstanceActiveForDiagnostics = AudioPlayerService::isInstanceActiveForDiagnostics,
             isServiceForegroundActiveForDiagnostics = AudioPlayerService::isForegroundActiveForDiagnostics,
             startService = { source, forceForeground ->
@@ -1751,9 +1764,23 @@ private fun NeriAppContent(
             playbackCommandFlow = PlayerManager.playbackCommandFlow
         )
     }
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(serviceSyncCoordinator, lifecycleOwner, windowInfo) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow { windowInfo.isWindowFocused }.collectLatest { focused ->
+                if (focused) {
+                    serviceSyncCoordinator.pendingServiceStartFlow.collect { pending ->
+                        if (pending != null) {
+                            serviceSyncCoordinator.retryPendingServiceStart()
+                        }
+                    }
+                }
+            }
+        }
+    }
     val scheduleAudioServiceStart: (String, Boolean) -> Unit = { source, forceForeground ->
         scope.launch {
-            serviceSyncCoordinator.startServiceAfterUiFrame(
+            serviceSyncCoordinator.requestServiceStart(
                 source = source,
                 forceForeground = forceForeground
             )

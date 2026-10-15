@@ -3,33 +3,60 @@ package moe.ouom.neriplayer.core.startup.player
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import moe.ouom.neriplayer.core.logging.NPLogger
 import moe.ouom.neriplayer.core.player.policy.command.PlaybackCommand
 
 internal class PlayerStartupServiceSyncCoordinator(
-    private val awaitUiFrame: suspend () -> Unit,
     private val isServiceReadyForPassiveLocalPlaybackSync: () -> Boolean,
     private val hasItems: () -> Boolean,
     private val hasLocalCurrentSong: () -> Boolean,
     private val isUsbExclusivePlaybackActiveForForegroundService: () -> Boolean,
     private val shouldRunPlaybackServiceInForeground: () -> Boolean,
+    private val currentBootstrapServiceStart: () -> PlayerStartupServiceStart?,
     private val isServiceInstanceActiveForDiagnostics: () -> Boolean = { false },
     private val isServiceForegroundActiveForDiagnostics: () -> Boolean = { false },
-    private val startService: (source: String, forceForeground: Boolean) -> Unit,
+    private val startService: (source: String, forceForeground: Boolean) -> Boolean,
     private val playbackCommandFlow: Flow<PlaybackCommand>? = null
 ) {
-    suspend fun startServiceAfterUiFrame(
+    private val pendingServiceStart = MutableStateFlow<PlayerStartupServiceStart?>(null)
+    val pendingServiceStartFlow = pendingServiceStart.asStateFlow()
+
+    suspend fun requestServiceStart(
         source: String,
         forceForeground: Boolean
-    ) {
-        awaitUiFrame()
-        if (PlayerStartupServiceSyncPlanner.isLocalPlaybackCommandSource(source)) {
+    ): Boolean {
+        if (!forceForeground && PlayerStartupServiceSyncPlanner.isLocalPlaybackCommandSource(source)) {
             delay(PlayerStartupServiceSyncPlanner.LOCAL_PLAYBACK_COMMAND_DELAY_MS)
         }
+        return startServiceOrDefer(PlayerStartupServiceStart(source, forceForeground))
+    }
+
+    fun retryPendingServiceStart() {
+        val request = pendingServiceStart.value ?: return
+        if (!hasItems()) {
+            pendingServiceStart.value = null
+            return
+        }
+        val retry = when (request.source) {
+            PlayerStartupServicePlanner.APP_BOOTSTRAP_SOURCE,
+            PlayerStartupServicePlanner.PREEMPT_AUDIO_FOCUS_BOOTSTRAP_SOURCE ->
+                currentBootstrapServiceStart()
+            else -> request.takeIf { shouldRunPlaybackServiceInForeground() }
+        }
+        if (retry == null) {
+            pendingServiceStart.value = null
+            return
+        }
+        startServiceOrDefer(retry)
+    }
+
+    private fun startServiceOrDefer(request: PlayerStartupServiceStart): Boolean {
         val plan = PlayerStartupServiceSyncPlanner.planServiceStart(
-            source = source,
-            forceForeground = forceForeground,
+            source = request.source,
+            forceForeground = request.forceForeground,
             serviceReady = isServiceReadyForPassiveLocalPlaybackSync(),
             hasItems = hasItems(),
             hasLocalCurrentSong = hasLocalCurrentSong(),
@@ -38,14 +65,17 @@ internal class PlayerStartupServiceSyncCoordinator(
         if (!plan.shouldStartService) {
             NPLogger.d(
                 "NERI-App",
-                "Skipping audio service sync because active playback service is already tracking " +
-                    "source=${plan.source} serviceInstance=${isServiceInstanceActiveForDiagnostics()} " +
+                "Skipping audio service sync: source=${plan.source} " +
+                    "serviceInstance=${isServiceInstanceActiveForDiagnostics()} " +
                     "serviceForeground=${isServiceForegroundActiveForDiagnostics()}"
             )
-            return
+            pendingServiceStart.value = null
+            return true
         }
         NPLogger.d("NERI-App", "Starting audio service: source=${plan.source}")
-        startService(plan.source, plan.forceForeground)
+        val started = startService(plan.source, plan.forceForeground)
+        pendingServiceStart.value = if (started) null else request
+        return started
     }
 
     suspend fun collectLocalPlaybackCommands() {
@@ -58,7 +88,7 @@ internal class PlayerStartupServiceSyncCoordinator(
                     shouldRunServiceInForeground = shouldRunPlaybackServiceInForeground()
                 ) ?: return@collect
                 launch {
-                    startServiceAfterUiFrame(
+                    requestServiceStart(
                         source = serviceStart.source,
                         forceForeground = serviceStart.forceForeground
                     )
