@@ -1,6 +1,7 @@
 package moe.ouom.neriplayer.core.player.policy.offload
 
 import moe.ouom.neriplayer.core.player.model.PlaybackAudioSource
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,6 +70,32 @@ class PlaybackAudioOffloadPolicyTest {
                 playbackActive = false
             )
         )
+    }
+
+    @Test
+    fun `offload update rejects stale callbacks in every playback state`() {
+        val cases = listOf(
+            // event, current state, playback active, should update
+            listOf(false, false, false, true),
+            listOf(false, false, true, false),
+            listOf(false, true, false, false),
+            listOf(false, true, true, false),
+            listOf(true, false, false, false),
+            listOf(true, false, true, false),
+            listOf(true, true, false, true),
+            listOf(true, true, true, true)
+        )
+        for ((event, current, active, expected) in cases) {
+            assertEquals(
+                "event=$event current=$current active=$active",
+                expected,
+                shouldUpdateAudioOffloadForReactiveChange(
+                    audioReactiveEnabled = event,
+                    playbackActive = active,
+                    currentAudioReactiveEnabled = current
+                )
+            )
+        }
     }
 
     private fun resolveRequiresPcmAudioProcessing(

@@ -457,19 +457,22 @@ internal fun PlayerManager.initializeImpl(
 
         AudioReactive.onEnabledChanged = { enabled ->
             mainScope.launch {
+                val currentAudioReactiveEnabled = AudioReactive.enabled
                 val playbackActive = isTransportActiveWithoutInitialization()
                 if (
                     shouldUpdateAudioOffloadForReactiveChange(
                         audioReactiveEnabled = enabled,
-                        playbackActive = playbackActive
+                        playbackActive = playbackActive,
+                        currentAudioReactiveEnabled = currentAudioReactiveEnabled
                     )
                 ) {
                     updateAudioOffloadPreferences("audio_reactive_$enabled")
                 } else {
                     NPLogger.d(
                         "NERI-PlayerManager",
-                        "keep audio offload pipeline during active playback: " +
-                            "audioReactive=$enabled"
+                        "skip audio offload preference update: " +
+                            "audioReactive=$enabled currentAudioReactive=$currentAudioReactiveEnabled " +
+                            "playbackActive=$playbackActive"
                     )
                 }
             }
