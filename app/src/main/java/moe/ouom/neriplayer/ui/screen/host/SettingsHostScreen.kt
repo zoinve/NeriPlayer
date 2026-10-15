@@ -24,10 +24,8 @@ package moe.ouom.neriplayer.ui.screen.host
  */
 
 import android.net.Uri
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -44,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import kotlinx.coroutines.CancellationException
 import moe.ouom.neriplayer.data.settings.AdvancedBlurQuality
 import moe.ouom.neriplayer.data.settings.FloatingLyricsPreferences
 import moe.ouom.neriplayer.data.settings.LyricFontScaleTarget
@@ -261,10 +258,6 @@ fun SettingsHostScreen(
     }
     var pendingSettingsListRestoreIndex by rememberSaveable { mutableStateOf<Int?>(null) }
     var pendingSettingsListRestoreOffset by rememberSaveable { mutableIntStateOf(0) }
-    val navigationTransition = updateTransition(
-        targetState = screenState,
-        label = "settings_screen_switch"
-    )
     val renderedScreenStates = remember { mutableStateListOf<SettingsScreenState>() }
     val settledRenderedScreenStates = renderedScreenStates.toSet()
 
@@ -283,6 +276,19 @@ fun SettingsHostScreen(
         }
         requestedScreenState = target
     }
+
+    val navigationTransition = rememberHostPredictiveBackTransition(
+        targetState = screenState,
+        backEnabled = requestedScreenState != SettingsScreenState.Settings,
+        backTargetState = screenState.nextTowards(SettingsScreenState.Settings),
+        onBack = { seeked ->
+            requestScreen(requestedScreenState.nextTowards(SettingsScreenState.Settings))
+            if (seeked) screenState = screenState.nextTowards(SettingsScreenState.Settings)
+        },
+        seekEnabled = screenState == requestedScreenState &&
+            settledRenderedScreenStates == setOf(screenState),
+        label = "settings_screen_switch"
+    )
 
     LaunchedEffect(
         navigationTransition.currentState,
@@ -324,20 +330,6 @@ fun SettingsHostScreen(
         )
         pendingSettingsListRestoreIndex = null
         pendingSettingsListRestoreOffset = 0
-    }
-
-    PredictiveBackHandler(enabled = requestedScreenState != SettingsScreenState.Settings) { progress ->
-        try {
-            progress.collect { }
-            requestScreen(
-                when (requestedScreenState) {
-                SettingsScreenState.DownloadProgress -> SettingsScreenState.DownloadManager
-                SettingsScreenState.DownloadManager -> SettingsScreenState.Settings
-                SettingsScreenState.Settings -> SettingsScreenState.Settings
-                }
-            )
-        } catch (_: CancellationException) {
-        }
     }
 
     Surface(color = Color.Transparent) {

@@ -1,6 +1,7 @@
 package moe.ouom.neriplayer.ui.screen.tab.settings.page
 
 import androidx.compose.animation.AnimatedContent
+import moe.ouom.neriplayer.ui.screen.host.rememberHostPredictiveBackTransition
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
@@ -452,6 +453,7 @@ internal fun MiuixSettingsResponsiveDetailScaffold(
     modifier: Modifier = Modifier,
     showSplitDetailBackButton: Boolean = false,
     selectedPage: SettingsPage? = null,
+    predictiveBackEnabled: Boolean = false,
     homeListState: LazyListState,
     homeTopAppBarState: TopAppBarState,
     homeTitle: @Composable () -> Unit,
@@ -519,10 +521,15 @@ internal fun MiuixSettingsResponsiveDetailScaffold(
                 }
 
                 else -> {
-                    AnimatedContent(
+                    val detailTransition = rememberHostPredictiveBackTransition(
                         targetState = selectedPage,
+                        backEnabled = predictiveBackEnabled,
+                        backTargetState = selectedPage.backTargetPage() ?: selectedPage,
+                        onBack = { onBack() },
+                        label = "settings_split_detail_switch"
+                    )
+                    detailTransition.AnimatedContent(
                         modifier = Modifier.fillMaxSize(),
-                        label = "settings_split_detail_switch",
                         transitionSpec = {
                             if (shouldAnimateSettingsDetailTransition(initialState, targetState)) {
                                 isolatedAdvancedGlassHorizontalTransition(

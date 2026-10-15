@@ -36,6 +36,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.compose.animation.AnimatedContent
+import moe.ouom.neriplayer.ui.screen.host.rememberHostPredictiveBackTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -267,6 +268,8 @@ internal fun SettingsPageHost(
     activePage: SettingsPage?,
     splitLayout: Boolean,
     isolateAdvancedGlassTransitions: Boolean,
+    backEnabled: Boolean = false,
+    onBack: () -> Unit = {},
     content: @Composable (SettingsPage?) -> Unit
 ) {
     if (splitLayout) {
@@ -276,10 +279,15 @@ internal fun SettingsPageHost(
         return
     }
 
-    AnimatedContent(
+    val pageTransition = rememberHostPredictiveBackTransition(
         targetState = activePage,
+        backEnabled = backEnabled,
+        backTargetState = activePage?.backTargetPage(),
+        onBack = { onBack() },
+        label = "settings_page_switch"
+    )
+    pageTransition.AnimatedContent(
         modifier = Modifier.fillMaxSize(),
-        label = "settings_page_switch",
         transitionSpec = {
             isolatedAdvancedGlassHorizontalTransition(
                 forward = isForwardSettingsPageTransition(initialState, targetState)
@@ -1228,12 +1236,6 @@ fun SettingsScreen(
 
     val settingsPageBackTarget = activeSettingsPage?.backTargetPage()
     val isolateAdvancedGlassTransitions = LocalAdvancedGlassController.current.isEnabled
-    BackHandler(
-        enabled = activeSettingsPage != null &&
-            (!isSettingsSplitLayout || settingsPageBackTarget != null)
-    ) {
-        navigateBackFromActiveSettingsPage()
-    }
 
     val settingsHomeTitle: @Composable () -> Unit = {
         Row(
@@ -1300,19 +1302,7 @@ fun SettingsScreen(
                 content = settingsHomeContent
             )
         } else {
-            MiuixSettingsResponsiveDetailScaffold(
-                title = stringResource(selectedPage.titleRes),
-                onBack = ::navigateBackFromActiveSettingsPage,
-                listState = detailListStates.getValue(selectedPage),
-                topAppBarState = detailTopAppBarStates.getValue(selectedPage),
-                splitLayout = isSettingsSplitLayout,
-                showSplitDetailBackButton = settingsPageBackTarget != null,
-                selectedPage = selectedPage,
-                homeListState = listState,
-                homeTopAppBarState = homeTopAppBarState,
-                homeTitle = settingsHomeTitle,
-                homeContent = settingsHomeContent
-            ) {
+            val renderDetail: androidx.compose.foundation.lazy.LazyListScope.(SettingsPage) -> Unit = { selectedPage ->
                 item(key = "${selectedPage.name}:header") {
                     MiuixSettingsHeader(
                         icon = selectedPage.icon,
@@ -2222,20 +2212,38 @@ fun SettingsScreen(
                                     Intent.ACTION_VIEW,
                                     "https://github.com/cwuom/NeriPlayer".toUri()
                                 )
-                                context.startActivity(intent)
-                            }
-                        )
-                    }
-                }
-                }
-            }
-        }
+                                 context.startActivity(intent)
+                             }
+                         )
+                     }
+                 }
+                 }
+             }
+            MiuixSettingsResponsiveDetailScaffold(
+                title = stringResource(selectedPage.titleRes),
+                onBack = ::navigateBackFromActiveSettingsPage,
+                listState = detailListStates.getValue(selectedPage),
+                topAppBarState = detailTopAppBarStates.getValue(selectedPage),
+                splitLayout = isSettingsSplitLayout,
+                showSplitDetailBackButton = settingsPageBackTarget != null,
+                selectedPage = selectedPage,
+                predictiveBackEnabled = isSettingsSplitLayout && selectedPage == activeSettingsPage &&
+                    selectedPage.backTargetPage() != null,
+                homeListState = listState,
+                homeTopAppBarState = homeTopAppBarState,
+                homeTitle = settingsHomeTitle,
+                homeContent = settingsHomeContent,
+                detailContent = renderDetail
+            ) { renderDetail(selectedPage) }
+         }
     }
 
     SettingsPageHost(
         activePage = activeSettingsPage,
         splitLayout = isSettingsSplitLayout,
         isolateAdvancedGlassTransitions = isolateAdvancedGlassTransitions,
+        backEnabled = !isSettingsSplitLayout && activeSettingsPage != null,
+        onBack = ::navigateBackFromActiveSettingsPage,
         content = settingsPageContent
     )
 
