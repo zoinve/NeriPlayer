@@ -13,16 +13,7 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.automirrored.outlined.QueueMusic
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Lyrics
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.MicExternalOn
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Timer
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -66,15 +57,15 @@ internal val PlaybackToolbarItem.titleRes: Int
 
 internal val PlaybackToolbarItem.icon: ImageVector
     get() = when (this) {
-        PlaybackToolbarItem.QUEUE -> Icons.AutoMirrored.Outlined.QueueMusic
-        PlaybackToolbarItem.TIMER -> Icons.Outlined.Timer
-        PlaybackToolbarItem.OUTPUT -> Icons.AutoMirrored.Outlined.VolumeUp
-        PlaybackToolbarItem.KARAOKE -> Icons.Outlined.MicExternalOn
-        PlaybackToolbarItem.ADD -> Icons.AutoMirrored.Outlined.PlaylistAdd
-        PlaybackToolbarItem.SHARE -> Icons.Outlined.Share
-        PlaybackToolbarItem.LYRICS -> Icons.Outlined.Lyrics
-        PlaybackToolbarItem.SPEED -> Icons.Outlined.Speed
-        PlaybackToolbarItem.AUDIO_EFFECTS -> Icons.Outlined.GraphicEq
+        PlaybackToolbarItem.QUEUE -> PlayerGlyphs.Queue
+        PlaybackToolbarItem.TIMER -> PlayerGlyphs.Timer
+        PlaybackToolbarItem.OUTPUT -> PlayerGlyphs.Volume
+        PlaybackToolbarItem.KARAOKE -> PlayerGlyphs.Mic
+        PlaybackToolbarItem.ADD -> PlayerGlyphs.Add
+        PlaybackToolbarItem.SHARE -> PlayerGlyphs.Share
+        PlaybackToolbarItem.LYRICS -> PlayerGlyphs.Lyrics
+        PlaybackToolbarItem.SPEED -> PlayerGlyphs.Speed
+        PlaybackToolbarItem.AUDIO_EFFECTS -> PlayerGlyphs.Effects
     }
 
 /**

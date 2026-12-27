@@ -18,6 +18,17 @@ class NeteaseCollectionDetailParsingTest {
     )
 
     @Test
+    fun `heart list detection uses type and owner rather than title`() {
+        fun owner(fields: String) = parseNeteasePlaylistDetailResponse(
+            """{"code":200,"playlist":{"id":7,"name":"我喜欢的音乐",$fields}}""", errors
+        ).likedOwner
+        assertNull(owner(""""specialType":0,"userId":9"""))
+        assertNull(owner(""""specialType":5"""))
+        assertEquals(9L, owner(""""specialType":5,"userId":9"""))
+        assertEquals(9L, owner(""""specialType":5,"creator":{"userId":9}"""))
+    }
+
+    @Test
     fun `playlist detail parses header tracks and track ids`() {
         val parsed = parseNeteasePlaylistDetailResponse(
             raw = """

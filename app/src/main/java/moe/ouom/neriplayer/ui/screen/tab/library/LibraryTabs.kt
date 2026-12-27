@@ -103,9 +103,9 @@ private val OnlinePlatformTabs = setOf(
 )
 
 private fun defaultLibraryTabs(isInternational: Boolean): List<LibraryTab> {
-    val netease = listOf(LibraryTab.NETEASE, LibraryTab.PODCAST)
-    val platforms = if (isInternational) listOf(LibraryTab.YTMUSIC) + netease else netease + LibraryTab.YTMUSIC
-    return listOf(LibraryTab.LOCAL, LibraryTab.FAVORITE) + platforms + listOf(LibraryTab.BILI, LibraryTab.MY_MUSIC)
+    val platforms = if (isInternational) listOf(LibraryTab.YTMUSIC, LibraryTab.PODCAST)
+        else listOf(LibraryTab.PODCAST, LibraryTab.YTMUSIC)
+    return listOf(LibraryTab.NETEASE, LibraryTab.LOCAL, LibraryTab.FAVORITE) + platforms + listOf(LibraryTab.BILI, LibraryTab.MY_MUSIC)
 }
 
 /** 最后的 [MOD_TAB_ANCHOR] 是没排过的模组标签的位置 */

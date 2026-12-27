@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">Đồng bộ đa nền tảng</string>
     <string name="settings_cross_platform_sync_desc">Đồng bộ lịch sử, mục yêu thích và danh sách phát với tài khoản</string>
     <string name="settings_play_history_sync_netease">Đồng bộ đến NetEase Cloud Music</string>
-    <string name="settings_play_history_sync_netease_desc">Tính bài sau 30 giây hoặc khi phát xong</string>
+    <string name="settings_play_history_sync_netease_desc">Đồng bộ thời gian nghe thực tế từ một giây khi hết bài hoặc chuyển bài</string>
     <string name="settings_play_history_sync_bili">Đồng bộ đến Bilibili</string>
     <string name="settings_play_history_sync_bili_desc">Thêm video vào lịch sử xem Bilibili, trừ khi đã tạm dừng</string>
     <string name="settings_play_history_sync_server">Đồng bộ đến máy chủ nhạc</string>

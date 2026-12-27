@@ -25,6 +25,37 @@ class NowPlayingNeteasePlaylistOwnerTest {
     private val playlist = NeteaseRemotePlaylist(42L, "My playlist", 2)
 
     @Test
+    fun `toolbar uses selected account playlist and refreshes hearts only for liked list`() = runTest {
+        val liked = playlist.copy(id = 99L, liked = true)
+        val writes = mutableListOf<Pair<Long, Long>>()
+        var refreshed = 0
+        val owner = NowPlayingNeteasePlaylistOwner(this, { true }, { listOf(playlist, liked) },
+            { id, track -> writes += id to track.id; result(added = 1) }, {}, { refreshed++ })
+        assertTrue(owner.openFromToolbar(song, null, false))
+        runCurrent()
+        assertFalse(owner.select(playlist.copy(id = 999L), song, null, false))
+        assertTrue(owner.select(playlist, song, null, false))
+        runCurrent()
+        assertEquals(0, refreshed)
+        assertTrue(owner.openFromToolbar(song, audio, false))
+        runCurrent()
+        assertTrue(owner.select(liked, song, audio, false))
+        runCurrent()
+        assertEquals(listOf(42L to 123L, 99L to 123L), writes)
+        assertEquals(1, refreshed)
+    }
+
+    @Test
+    fun `toolbar keeps other sources local and does not silently redirect an offline cloud request`() = runTest {
+        val messages = mutableListOf<UiText>()
+        val owner = NowPlayingNeteasePlaylistOwner(this, { true }, { error("unexpected request") },
+            { _, _ -> error("unexpected write") }, messages::add)
+        assertFalse(owner.openFromToolbar(song.copy(channelId = "bilibili"), null, false))
+        assertTrue(owner.openFromToolbar(song, audio, true))
+        assertEquals(UiText.Resource(CoreCommonR.string.nowplaying_netease_playlist_offline), messages.single())
+    }
+
+    @Test
     fun `availability follows actual audio source not lyrics artwork or original tag`() {
         for (source in PlaybackAudioSource.entries) {
             assertEquals(source == PlaybackAudioSource.NETEASE,

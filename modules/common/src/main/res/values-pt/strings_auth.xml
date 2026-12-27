@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">Sincronização entre plataformas</string>
     <string name="settings_cross_platform_sync_desc">Sincronize histórico, favoritos e playlists com suas contas</string>
     <string name="settings_play_history_sync_netease">Sincronizar com a NetEase Cloud Music</string>
-    <string name="settings_play_history_sync_netease_desc">Conta músicas após 30 segundos ou ao terminarem</string>
+    <string name="settings_play_history_sync_netease_desc">Sincroniza o tempo real de audição a partir de um segundo ao terminar ou mudar de faixa</string>
     <string name="settings_play_history_sync_bili">Sincronizar com o Bilibili</string>
     <string name="settings_play_history_sync_bili_desc">Adiciona vídeos ao histórico do Bilibili, se não estiver pausado</string>
     <string name="settings_play_history_sync_server">Sincronizar com servidores de música</string>

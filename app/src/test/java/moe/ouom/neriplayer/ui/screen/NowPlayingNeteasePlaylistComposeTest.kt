@@ -30,6 +30,7 @@ import moe.ouom.neriplayer.ui.component.playlist.NeteaseRemotePlaylistPickerDial
 import moe.ouom.neriplayer.ui.screen.nowplaying.actions.NeteaseCollectionFeedbackHost
 import moe.ouom.neriplayer.ui.viewmodel.nowplaying.NeteaseCollectionFeedback
 import moe.ouom.neriplayer.ui.screen.nowplaying.actions.NeteasePlaylistCollectionAction
+import moe.ouom.neriplayer.ui.screen.nowplaying.actions.ToolbarNeteasePlaylistPicker
 import moe.ouom.neriplayer.ui.theme.NeriTheme
 import moe.ouom.neriplayer.ui.viewmodel.nowplaying.NowPlayingNeteasePlaylistOwner
 import org.junit.Assert.assertEquals
@@ -46,6 +47,31 @@ class NowPlayingNeteasePlaylistComposeTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val song = SongItem(123L, "Song", "Artist", "Album", 1L, 120_000L, null, channelId = "netease")
     private val playlist = NeteaseRemotePlaylist(42L, "My playlist", 2)
+
+    @Test
+    fun `toolbar picker submits only the chosen playlist`() {
+        val second = playlist.copy(id = 87L, name = "Travel")
+        val submissions = mutableListOf<Pair<Long, SongItem>>()
+        lateinit var owner: NowPlayingNeteasePlaylistOwner
+        composeRule.setContent {
+            val scope = rememberCoroutineScope()
+            owner = remember {
+                NowPlayingNeteasePlaylistOwner(scope, { true }, { listOf(playlist, second) }, { id, track ->
+                    submissions += id to track
+                    NeteaseLikeSyncResult(1, 1, 0, 0, 1, 0)
+                }, {})
+            }
+            NeriTheme(followSystemDark = false, forceDark = false, dynamicColor = false,
+                seedColorHex = "885522", animateColors = false) {
+                ToolbarNeteasePlaylistPicker(owner, song, null, false)
+            }
+        }
+        composeRule.runOnIdle { owner.openFromToolbar(song, null, false) }
+        composeRule.onNodeWithText(playlist.name).assertIsDisplayed()
+        composeRule.onNodeWithText(second.name).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(second.name).assertDoesNotExist()
+        composeRule.runOnIdle { assertEquals(listOf(second.id to song), submissions) }
+    }
 
     @Test
     fun `material menu selects a playlist and submits once`() = assertCollection(UiStyle.Material)

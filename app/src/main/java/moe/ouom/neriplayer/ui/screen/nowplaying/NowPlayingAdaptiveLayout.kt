@@ -644,6 +644,8 @@ private fun NowPlayingWideLyricPane(
 @Composable
 internal fun NowPlayingPortraitLayout(
     modifier: Modifier,
+    phoneCoverHeight: Dp? = null,
+    compactPhone: Boolean = false,
     beforeCoverSpacing: Dp,
     topBar: @Composable () -> Unit,
     cover: @Composable () -> Unit,
@@ -682,7 +684,9 @@ internal fun NowPlayingPortraitLayout(
         val spacing = minOf(beforeCoverSpacing.roundToPx(), height - fixedHeight)
         val coverTop = topBarPlaceable.height + spacing
         val coverBudget = height - fixedHeight - spacing
-        val maxCoverHeight = if (fillCover) coverBudget else {
+        val maxCoverHeight = if (phoneCoverHeight != null) {
+            minOf(phonePortraitCoverSize(width.toDp(), phoneCoverHeight, compactPhone).roundToPx(), coverBudget)
+        } else if (fillCover) coverBudget else {
             val preferredSize = resolveNowPlayingCoverSize(
                 viewport.wideLandscape, viewport.landscape, viewport.windowWidth,
                 width.toDp(), (height - coverTop).toDp()
@@ -706,4 +710,13 @@ internal fun NowPlayingPortraitLayout(
             trailingPlaceable.place(centerX(trailingPlaceable.width), height - trailingPlaceable.height)
         }
     }
+}
+
+internal fun phonePortraitCoverSize(width: Dp, height: Dp, compact: Boolean): Dp {
+    val fraction = when {
+        compact || height < 720.dp -> 0.60f
+        height < 800.dp -> 0.78f
+        else -> 1f
+    }
+    return minOf(width * fraction, height * if (compact) 0.36f else 0.42f)
 }

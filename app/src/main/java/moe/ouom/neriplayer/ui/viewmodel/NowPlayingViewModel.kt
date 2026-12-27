@@ -120,7 +120,10 @@ class NowPlayingViewModel : ViewModel() {
             addSong = { playlistId, song ->
                 repository.syncSongsToNeteasePlaylist(AppContainer.neteaseClient, playlistId, listOf(song))
             },
-            feedback = neteaseCollectionFeedback::show
+            feedback = neteaseCollectionFeedback::show,
+            onLikedPlaylistChanged = {
+                AppContainer.launchBackgroundIo { AppContainer.neteaseFavoriteSync.refreshBoth() }
+            }
         )
     }
 

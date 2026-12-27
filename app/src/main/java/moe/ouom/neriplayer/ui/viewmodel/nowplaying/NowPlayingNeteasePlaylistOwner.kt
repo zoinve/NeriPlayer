@@ -11,6 +11,7 @@ import moe.ouom.neriplayer.common.concurrent.RequestGeneration
 import moe.ouom.neriplayer.common.logging.NPLogger
 import moe.ouom.neriplayer.data.identity.sameIdentityAs
 import moe.ouom.neriplayer.data.local.media.isLocalSong
+import moe.ouom.neriplayer.data.local.playlist.system.FavoritesPlaylist
 import moe.ouom.neriplayer.data.model.SongItem
 import moe.ouom.neriplayer.data.model.netease.playlist.NeteaseLikeSyncResult
 import moe.ouom.neriplayer.data.model.netease.playlist.NeteaseRemotePlaylist
@@ -47,6 +48,7 @@ internal fun canCollectToNeteasePlaylist(song: SongItem?, audioInfo: PlaybackAud
 
 internal data class NowPlayingNeteasePlaylistState(
     val song: SongItem? = null,
+    val toolbarSongId: Long? = null,
     val playlists: List<NeteaseRemotePlaylist> = emptyList(),
     val loading: Boolean = false,
     val error: UiText? = null,
@@ -59,7 +61,8 @@ internal class NowPlayingNeteasePlaylistOwner(
     private val hasLogin: () -> Boolean,
     private val loadPlaylists: suspend () -> List<NeteaseRemotePlaylist>,
     private val addSong: suspend (Long, SongItem) -> NeteaseLikeSyncResult,
-    private val feedback: (UiText) -> Unit
+    private val feedback: (UiText) -> Unit,
+    private val onLikedPlaylistChanged: () -> Unit = {}
 ) {
     private val requests = RequestGeneration()
     private var loadJob: Job? = null
@@ -69,10 +72,26 @@ internal class NowPlayingNeteasePlaylistOwner(
     /** 打开歌单选择器，只接收当前请求的查询结果。 */
     fun open(song: SongItem, audioInfo: PlaybackAudioInfo?, offline: Boolean) {
         if (state.value.submitting || !canCollectToNeteasePlaylist(song, audioInfo)) return
+        load(song, offline, null)
+    }
+
+    // 工具栏跟随原曲身份，换流或播放下载副本时仍可收藏。不能拿歌词匹配 ID 代替原曲。
+    fun openFromToolbar(song: SongItem?, audioInfo: PlaybackAudioInfo?, offline: Boolean): Boolean {
+        if (song == null) return false
+        val id = toolbarId(song, audioInfo) ?: return false
+        if (!state.value.submitting) load(song, offline, id)
+        return true
+    }
+
+    private fun toolbarId(song: SongItem, audioInfo: PlaybackAudioInfo?): Long? =
+        FavoritesPlaylist.originalNeteaseSongId(song)
+            ?: song.id.takeIf { canCollectToNeteasePlaylist(song, audioInfo) }
+
+    private fun load(song: SongItem, offline: Boolean, toolbarSongId: Long?) {
         accessError(offline)?.let { feedback(it); return }
         dismiss()
         val request = requests.capture()
-        mutableState.value = NowPlayingNeteasePlaylistState(song = song, loading = true)
+        mutableState.value = NowPlayingNeteasePlaylistState(song = song, toolbarSongId = toolbarSongId, loading = true)
         loadJob = scope.launch {
             try {
                 val playlists = loadPlaylists()
@@ -109,7 +128,10 @@ internal class NowPlayingNeteasePlaylistOwner(
     /** 提交前切换曲目或音源时，使之前的选择失效。 */
     fun updatePlayback(song: SongItem?, audioInfo: PlaybackAudioInfo?) {
         val selectedSong = state.value.song ?: return
-        if (!canCollectToNeteasePlaylist(song, audioInfo) || !selectedSong.sameIdentityAs(song)) {
+        val selectedId = state.value.toolbarSongId
+        val valid = if (selectedId == null) canCollectToNeteasePlaylist(song, audioInfo)
+            else song != null && toolbarId(song, audioInfo) == selectedId
+        if (!valid || !selectedSong.sameIdentityAs(song)) {
             dismiss()
         }
     }
@@ -135,11 +157,16 @@ internal class NowPlayingNeteasePlaylistOwner(
         scope.launch {
             try {
                 // 网易云播放请求使用 song.id。明确标记提交副本的来源，避免同步逻辑回退到歌词匹配 ID。
-                val track = song.copy(channelId = "netease", audioId = null)
+                val track = if (snapshot.toolbarSongId != null && song.isLocalSong()) {
+                    checkNotNull(FavoritesPlaylist.toSyncableSongOrNull(song))
+                } else song.copy(id = snapshot.toolbarSongId ?: song.id, channelId = "netease", audioId = null)
                 val result = addSong(playlist.id, track)
                 NPLogger.i(TAG, "Collect to NetEase playlist finished: songId=${song.id}, playlistId=${playlist.id}, " +
                     "added=${result.added}, failed=${result.failed}, unsupported=${result.skippedUnsupported}")
                 feedback(neteasePlaylistCollectionResultText(result, playlist.name))
+                if (playlist.liked && (result.added > 0 || result.skippedExisting > 0)) {
+                    onLikedPlaylistChanged()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

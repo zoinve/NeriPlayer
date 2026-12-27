@@ -44,6 +44,11 @@ import moe.ouom.neriplayer.network.http.isConnectionNeverMade
 import moe.ouom.neriplayer.network.http.isTransientHttp2StreamReset
 import moe.ouom.neriplayer.common.io.readBytesLimited
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 import moe.ouom.neriplayer.network.http.nonReplayable
@@ -1105,6 +1110,25 @@ class NeteaseClient internal constructor(
     }
 
     private val scrobbleUploader = NeteaseScrobbleUploader()
+    private val historyRevision = MutableStateFlow(0L)
+    val historyUpdates = historyRevision.asStateFlow()
+    fun historySessionToken(): Any? = sessionStore.currentSession().takeIf { it.hasLogin() }?.historyToken
+
+    suspend fun getPlayHistory(weekly: Boolean?): String {
+        val session = sessionStore.currentSession()
+        check(session.hasLogin())
+        suspend fun load(path: String, params: Map<String, Any>) = requestCancellable(
+            "https://music.163.com/weapi$path", params, session = session
+        )
+        val raw = if (weekly == null) {
+            load("/play-record/song/list", mapOf("limit" to "100"))
+        } else {
+            val uid = parseCurrentUserId(load("/w/nuser/account/get", emptyMap()))
+            load("/v1/play/record", mapOf("uid" to uid.toString(), "type" to if (weekly) "1" else "0"))
+        }
+        check(sessionStore.currentSession() === session && JSONObject(raw).optInt("code") == 200)
+        return raw
+    }
 
     /**
      * 听歌打卡，计入网易云的最近播放与听歌排行。
@@ -1118,16 +1142,44 @@ class NeteaseClient internal constructor(
         listenedSec: Long,
         durationSec: Long,
         completed: Boolean,
-        deviceName: String
+        deviceName: String,
+        sourceId: Long = songId,
+        expectedSession: Any? = historySessionToken()
     ) {
         val session = sessionStore.currentSession()
+        if (session.historyToken !== expectedSession) return
         val musicU = session.persistedCookiesSnapshot()["MUSIC_U"]?.takeIf { it.isNotBlank() } ?: return
         withContext(Dispatchers.IO) { ensureWeapiSessionIfNeeded(session, CryptoMode.WEAPI, usePersistedCookies = true) }
         val identity = NeteaseScrobbleIdentity(musicU, session.requestCookiesForUrl(neteaseMainUrl), deviceName)
         // Cookie 必须与加密元数据里的设备配置一致，不能让会话 CookieJar 混进网页端的 os=pc / appver
         val client = session.okHttpClient.newBuilder().cookieJar(CookieJar.NO_COOKIES).build()
-        scrobbleUploader.upload(identity, NeteaseScrobble(songId, listenedSec, durationSec, completed)) { request ->
-            executeRequestCancellable(client, request)
+        if (sessionStore.currentSession() !== session) return
+        coroutineScope {
+            // The recent list and ranking are separate services. Neither failure should cancel the other.
+            launch {
+                try {
+                    val cookies = session.requestCookiesForUrl(neteaseMainUrl) + ("MUSIC_U" to musicU)
+                    val request = buildRecentPlayRequest(cookies, songId, sourceId.toString())
+                    val result = executeRequestCancellable(client, request)
+                    if (JSONObject(result).optInt("code") == 200 && sessionStore.currentSession() === session) {
+                        historyRevision.update { it + 1 }
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    NPLogger.w("NERI-NeteaseClient", "startplay failed: ${error.javaClass.simpleName}")
+                }
+            }
+            try {
+                scrobbleUploader.upload(identity, NeteaseScrobble(songId, listenedSec, durationSec, completed)) { request ->
+                    executeRequestCancellable(client, request)
+                }
+                if (sessionStore.currentSession() === session) historyRevision.update { it + 1 }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                NPLogger.w("NERI-NeteaseClient", "scrobble failed: ${error.javaClass.simpleName}")
+            }
         }
     }
 

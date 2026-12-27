@@ -767,6 +767,8 @@ object AppContainer {
                 val repository = LocalPlaylistRepository.getInstance(application)
                 if (!repository.awaitInitialized()) {
                     NPLogger.e("AppContainer", "Local playlist preload failed")
+                } else {
+                    neteaseFavoriteSync.observeLocalChanges()
                 }
             }.onFailure { error ->
                 NPLogger.e("AppContainer", "Failed to preload local playlists", error)

@@ -422,6 +422,11 @@ fun LocalPlaylistDetailScreen(
             val composeResources = LocalResources.current
             val clipboard = LocalClipboard.current
             val isFavorites = FavoritesPlaylist.isSystemPlaylist(playlist, context)
+            LaunchedEffect(playlistId, isFavorites, offlineMode) {
+                if (isFavorites && !offlineMode) {
+                    AppContainer.launchBackgroundIo { AppContainer.neteaseFavoriteSync.refreshBoth() }
+                }
+            }
             val isLocalFilesPlaylist = LocalFilesPlaylist.isSystemPlaylist(playlist, context)
             val isSystemPlaylist = isFavorites || isLocalFilesPlaylist
             if (isLocalFilesPlaylist) MovedLocalSongsDialog(AppContainer.movedLocalSongsNotice)

@@ -17,9 +17,11 @@ private const val BILI_TARGET_CACHE_SIZE = 32
 private const val REPORT_QUEUE_CAPACITY = 64
 
 internal interface PlatformPlayHistoryPort {
-    fun neteaseSignedIn(): Boolean
+    /** Opaque login identity. A change invalidates both the running timer and queued uploads. */
+    fun neteaseSession(): Any?
     suspend fun biliSignedIn(): Boolean
-    suspend fun scrobbleNetease(songId: Long, listenedSec: Long, durationSec: Long, completed: Boolean)
+    suspend fun scrobbleNetease(songId: Long, listenedSec: Long, durationSec: Long, completed: Boolean,
+                                sourceId: Long = songId, session: Any? = neteaseSession())
     suspend fun resolveBiliTarget(song: SongItem): BiliPlayHistoryTarget?
     suspend fun reportBiliProgress(target: BiliPlayHistoryTarget, playedSec: Long)
     suspend fun scrobbleServer(ref: ServerSongRef, timeMs: Long)
@@ -41,6 +43,7 @@ internal class PlatformPlayHistoryReporter(
 ) {
     @Volatile private var flags = PlayHistorySyncFlags()
     private var neteaseLane = Lane()
+    private var neteaseSession: Any? = null
     private var biliLane = Lane()
     private var serverLane = Lane()
 
@@ -69,30 +72,37 @@ internal class PlatformPlayHistoryReporter(
 
     /** 同一时刻只由一个收集协程调用；开关的更新可能来自另一个协程，所以和计时线一起加锁 */
     fun onPlayerState(song: SongItem?, playing: Boolean, positionMs: Long) {
+        val account = if (flags.netease) port.neteaseSession() else null
         val (neteaseEvents, biliEvents, serverEvents) = synchronized(this) {
             val current = flags
+            if (account !== neteaseSession) {
+                neteaseLane = Lane()
+                neteaseSession = account
+            }
             Triple(
-                if (current.netease) neteaseLane.feed(song, playing, positionMs) else emptyList(),
+                if (current.netease && account != null) neteaseLane.feed(song, playing, positionMs) else emptyList(),
                 if (current.bili) biliLane.feed(song, playing, positionMs) else emptyList(),
                 if (current.server) serverLane.feed(song, playing, positionMs) else emptyList()
             )
         }
         // 每条计时线只处理自己平台的歌曲，多个平台都开启时同一首歌不会重复上报
-        neteaseEvents.forEach(::dispatchNetease)
+        if (account != null) neteaseEvents.forEach { dispatchNetease(it, account) }
         biliEvents.forEach(::dispatchBili)
         serverEvents.forEach(::dispatchServer)
     }
 
-    private fun dispatchNetease(event: PlatformPlayReportEvent) {
+    private fun dispatchNetease(event: PlatformPlayReportEvent, account: Any) {
         val target = platformPlayHistoryTarget(event.song) as? PlatformPlayHistoryTarget.Netease ?: return
         if (!shouldScrobbleNetease(event)) return
         report(PlayHistoryPlatform.NETEASE) {
-            if (!port.neteaseSignedIn()) {
-                NPLogger.d(TAG, "netease play history skipped: not signed in, songId=${target.songId}")
+            if (port.neteaseSession() !== account) {
+                NPLogger.d(TAG, "netease play history skipped: session changed, songId=${target.songId}")
                 return@report
             }
             port.scrobbleNetease(
+                session = account,
                 songId = target.songId,
+                sourceId = event.song.albumId.takeIf { it > 0 } ?: target.songId,
                 listenedSec = event.listenedMs / 1000L,
                 durationSec = event.song.durationMs.coerceAtLeast(0L) / 1000L,
                 completed = (event as? PlatformPlayReportEvent.Finished)?.completed == true

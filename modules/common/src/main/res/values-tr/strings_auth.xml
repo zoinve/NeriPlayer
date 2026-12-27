@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">Platformlar arası senkronizasyon</string>
     <string name="settings_cross_platform_sync_desc">Geçmişi, favorileri ve listeleri hesaplarınızla senkronize edin</string>
     <string name="settings_play_history_sync_netease">NetEase Cloud Music\'e senkronize et</string>
-    <string name="settings_play_history_sync_netease_desc">Şarkılar 30 saniye sonra veya bitince sayılır</string>
+    <string name="settings_play_history_sync_netease_desc">Parça bittiğinde veya değiştiğinde bir saniyeden itibaren gerçek dinleme süresini eşitler</string>
     <string name="settings_play_history_sync_bili">Bilibili\'ye senkronize et</string>
     <string name="settings_play_history_sync_bili_desc">Duraklatılmadıysa videoları Bilibili izleme geçmişinize ekler</string>
     <string name="settings_play_history_sync_server">Müzik sunucularına senkronize et</string>

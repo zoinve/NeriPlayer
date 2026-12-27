@@ -1,6 +1,9 @@
 package moe.ouom.neriplayer.data.local.playlist.favorites
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -38,6 +41,56 @@ class NeteaseFavoriteSyncTest {
 
     /** 不改 remote 就是网易云说接受了、但云端收藏里还读不到 */
     private var like: (Long) -> Unit = { remote += it }
+
+    @Test
+    fun `each opening reconciles only the signed in owners hearts`() = runBlocking {
+        setLocal(1L, 2L)
+        remote += listOf(2L, 3L)
+        for (id in listOf(3L, 5L)) {
+            details[id] = """{"id":$id,"name":"song-$id","ar":[{"name":"artist"}],"dt":1000}"""
+        }
+        val sync = sync(FavoriteTarget.fromStorage(null))
+        assertEquals(null, sync.refreshBoth(account + 1))
+        assertEquals(setOf(1L, 2L), localIds())
+        assertTrue(addRequests.isEmpty())
+        assertEquals(setOf(1L, 2L, 3L), sync.refreshBoth(account))
+        assertEquals(remote, localIds())
+        setLocal(1L, 3L, 4L)
+        remote -= 1L
+        remote += 5L
+        assertEquals(setOf(3L, 4L, 5L), sync.refreshBoth())
+        assertEquals(remote, localIds())
+        sync.refreshBoth(account)
+        assertEquals(listOf(listOf(1L), listOf(4L)), addRequests)
+        assertEquals(listOf(2L), unlikeRequests)
+    }
+
+    @Test
+    fun `observer pushes edits without opening a screen`() = runBlocking {
+        setLocal()
+        val sync = sync()
+        val observer = launch { sync.observeLocalChanges() }
+        try {
+            withTimeout(5000) {
+                songs.subscriptionCount.first { it > 0 }
+                setLocal(1L, 2L)
+                sync.favorites.first { it?.ids == setOf(1L, 2L) }
+                setLocal(2L)
+                sync.favorites.first { it?.ids == setOf(2L) }
+            }
+            assertEquals(setOf(2L), remote)
+        } finally {
+            observer.cancelAndJoin()
+        }
+    }
+
+    @Test
+    fun `missing local playlist does not clear hearts`() = runBlocking {
+        shared = setOf(1L)
+        remote += 1L
+        assertEquals(null, sync().refreshBoth())
+        assertTrue(unlikeRequests.isEmpty())
+    }
 
     @Test
     fun `one rejected song no longer fails the whole sync`() = runBlocking {
@@ -600,6 +653,11 @@ class NeteaseFavoriteSyncTest {
         mock(LocalPlaylistRepository::class.java) { call ->
             when (call.method.name) {
                 "getPlaylists" -> songs
+                "removeSongsFromPlaylistByIdentity" -> {
+                    val removed = call.getArgument<List<SongItem>>(1)
+                    songs.value = favorites(currentSongs() - removed.toSet())
+                    Unit
+                }
                 "awaitInitialized" -> true
                 "addSongsToPlaylist" -> {
                     songs.value = favorites(currentSongs() + call.getArgument<List<SongItem>>(1))

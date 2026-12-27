@@ -3,6 +3,19 @@ package moe.ouom.neriplayer.ui.screen.nowplaying.cover
 import moe.ouom.neriplayer.data.identity.stableKey
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import moe.ouom.neriplayer.lyrics.parser.findCurrentLineIndex
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +95,38 @@ internal data class NowPlayingSyncedLyricActions(
     val onClick: (LyricEntry) -> Unit,
     val onLongClick: (LyricEntry) -> Unit
 )
+
+@Composable
+internal fun PhoneCoverLyricLine(
+    content: NowPlayingSyncedLyricContent,
+    playback: NowPlayingSyncedLyricPlayback,
+    actions: NowPlayingSyncedLyricActions,
+    fontScale: Float
+) {
+    val position = playback.positionFlow.collectPlaybackPosition()
+    val line by remember(content, position, playback.previewPositionMs) {
+        derivedStateOf {
+            val time = ((playback.previewPositionMs ?: position.value) + content.offsetMs).coerceAtLeast(0L)
+            content.lines.getOrNull(findCurrentLineIndex(content.lines, time))?.copy(translation = null)
+        }
+    }
+    Crossfade(line, label = "cover_lyric_line") { entry ->
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 12.dp).combinedClickable(
+                enabled = entry != null,
+                onClick = { entry?.let(actions.onClick) },
+                onLongClick = { entry?.let(actions.onLongClick) }
+            ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                entry?.text.orEmpty(), color = MaterialTheme.colorScheme.onSurface,
+                fontSize = scaledLyricFontSize(18f, fontScale).sp, fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
 
 internal fun shouldShowNowPlayingEmbeddedLyrics(
     wideLandscape: Boolean,

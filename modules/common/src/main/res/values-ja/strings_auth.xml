@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">サービス間の同期</string>
     <string name="settings_cross_platform_sync_desc">履歴、お気に入り、プレイリストをアカウントと同期</string>
     <string name="settings_play_history_sync_netease">NetEase Cloud Musicに同期</string>
-    <string name="settings_play_history_sync_netease_desc">30秒再生か再生完了で1回と数えます</string>
+    <string name="settings_play_history_sync_netease_desc">曲の終了時や切り替え時に、1 秒以上の実際の再生時間を同期します</string>
     <string name="settings_play_history_sync_bili">Bilibiliに同期</string>
     <string name="settings_play_history_sync_bili_desc">一時停止していなければ、Bilibiliの視聴履歴に追加します</string>
     <string name="settings_play_history_sync_server">音楽サーバーに同期</string>

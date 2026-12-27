@@ -25,9 +25,9 @@ import org.junit.Test
 class LibraryTabOrderTest {
 
     @Test
-    fun `international users see YouTube Music before Netease`() {
+    fun `international users see Netease first and YouTube Music before podcasts`() {
         assertEquals(
-            listOf(LOCAL, FAVORITE, YTMUSIC, NETEASE, PODCAST, BILI, MY_MUSIC),
+            listOf(NETEASE, LOCAL, FAVORITE, YTMUSIC, PODCAST, BILI, MY_MUSIC),
             libraryTabDisplayOrder(isInternational = true, youtubeEnabled = true)
         )
     }
@@ -35,14 +35,14 @@ class LibraryTabOrderTest {
     @Test
     fun `domestic users see Netease before YouTube Music`() {
         assertEquals(
-            listOf(LOCAL, FAVORITE, NETEASE, PODCAST, YTMUSIC, BILI, MY_MUSIC),
+            listOf(NETEASE, LOCAL, FAVORITE, PODCAST, YTMUSIC, BILI, MY_MUSIC),
             libraryTabDisplayOrder(isInternational = false, youtubeEnabled = true)
         )
     }
 
     @Test
     fun `disabled YouTube removes its tab for every region`() {
-        val expected = listOf(LOCAL, FAVORITE, NETEASE, PODCAST, BILI, MY_MUSIC)
+        val expected = listOf(NETEASE, LOCAL, FAVORITE, PODCAST, BILI, MY_MUSIC)
 
         assertEquals(expected, libraryTabDisplayOrder(isInternational = true, youtubeEnabled = false))
         assertEquals(expected, libraryTabDisplayOrder(isInternational = false, youtubeEnabled = false))
@@ -51,7 +51,7 @@ class LibraryTabOrderTest {
     @Test
     fun `saved order goes first and tabs it does not know keep their default order`() {
         assertEquals(
-            listOf(FAVORITE, BILI, LOCAL, NETEASE, PODCAST, YTMUSIC, MY_MUSIC),
+            listOf(FAVORITE, BILI, NETEASE, LOCAL, PODCAST, YTMUSIC, MY_MUSIC),
             libraryTabDisplayOrder(
                 isInternational = false,
                 youtubeEnabled = true,
@@ -63,7 +63,7 @@ class LibraryTabOrderTest {
     @Test
     fun `saved order drops YouTube Music while it is disabled`() {
         assertEquals(
-            listOf(BILI, LOCAL, FAVORITE, NETEASE, PODCAST, MY_MUSIC),
+            listOf(BILI, NETEASE, LOCAL, FAVORITE, PODCAST, MY_MUSIC),
             libraryTabDisplayOrder(
                 isInternational = true,
                 youtubeEnabled = false,
@@ -164,11 +164,11 @@ class LibraryTabOrderTest {
             libraryTabDisplayOrder(isInternational = true, signedOutTabs = signedOut)
         )
         assertEquals(
-            listOf(LOCAL, FAVORITE, YTMUSIC, NETEASE, PODCAST, MY_MUSIC),
+            listOf(NETEASE, LOCAL, FAVORITE, YTMUSIC, PODCAST, MY_MUSIC),
             libraryTabDisplayOrder(isInternational = true, signedOutTabs = setOf(BILI))
         )
         assertEquals(
-            listOf(LOCAL, FAVORITE, NETEASE, PODCAST, YTMUSIC, BILI, MY_MUSIC),
+            listOf(NETEASE, LOCAL, FAVORITE, PODCAST, YTMUSIC, BILI, MY_MUSIC),
             libraryTabDisplayOrder(isInternational = false, signedOutTabs = signedOut)
         )
     }
@@ -183,7 +183,7 @@ class LibraryTabOrderTest {
         )
 
         val signedIn = libraryTabDisplayOrder(isInternational = true, customOrder = saved.orEmpty())
-        assertEquals(listOf(MY_MUSIC, YTMUSIC, FAVORITE, NETEASE, PODCAST, BILI, LOCAL), signedIn)
+        assertEquals(listOf(NETEASE, MY_MUSIC, YTMUSIC, FAVORITE, PODCAST, BILI, LOCAL), signedIn)
     }
 
     @Test

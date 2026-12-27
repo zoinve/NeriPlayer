@@ -10,13 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.Comment
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -49,13 +43,13 @@ internal fun nowPlayingFavoritePresentation(
     defaultTint: Color
 ): NowPlayingFavoritePresentation = if (isFavorite) {
     NowPlayingFavoritePresentation(
-        icon = Icons.Filled.Favorite,
+        icon = PlayerGlyphs.Liked,
         labelRes = CoreCommonR.string.nowplaying_favorited,
         tint = NowPlayingFavoriteIconColor
     )
 } else {
     NowPlayingFavoritePresentation(
-        icon = Icons.Outlined.FavoriteBorder,
+        icon = PlayerGlyphs.Heart,
         labelRes = CoreCommonR.string.nowplaying_favorite,
         tint = defaultTint
     )
@@ -74,11 +68,12 @@ internal fun resolveNowPlayingPhoneTopActionButtonSize(
 ): Dp = minOf(preferredSize, availableWidth * 0.5f / if (commentAvailable) 3 else 2)
 
 internal fun nowPlayingBackIcon(phoneLandscape: Boolean): ImageVector =
-    if (phoneLandscape) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.KeyboardArrowDown
+    if (phoneLandscape) PlayerGlyphs.Back else PlayerGlyphs.Down
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun NowPlayingCoverTopBar(
+    showFavorite: Boolean = true,
     isFavorite: Boolean,
     favoriteEnabled: Boolean,
     commentAvailable: Boolean,
@@ -108,6 +103,7 @@ internal fun NowPlayingCoverTopBar(
             )
 
             NowPlayingCoverTopActions(
+                showFavorite = showFavorite,
                 isFavorite = isFavorite,
                 favoriteEnabled = favoriteEnabled,
                 commentAvailable = commentAvailable,
@@ -160,6 +156,7 @@ internal fun NowPlayingCoverBackButton(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun NowPlayingCoverTopActions(
+    showFavorite: Boolean = true,
     isFavorite: Boolean,
     favoriteEnabled: Boolean,
     commentAvailable: Boolean,
@@ -177,7 +174,7 @@ internal fun NowPlayingCoverTopActions(
         Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
             // 整排靠右对齐，多出来的一格在最左边，应用自己的按钮位置不动
             ModPlayerButton(fitsModButton, buttonSize)
-            NowPlayingFavoriteButton(
+            if (showFavorite) NowPlayingFavoriteButton(
                 isFavorite = isFavorite,
                 enabled = favoriteEnabled,
                 buttonSize = buttonSize,
@@ -206,7 +203,7 @@ internal fun NowPlayingCoverTopActions(
                     ).zIndex(1f)
             ) {
                 Icon(
-                    Icons.Filled.MoreVert,
+                    PlayerGlyphs.More,
                     contentDescription = stringResource(CoreCommonR.string.nowplaying_more_options),
                     modifier = Modifier.size(iconSize)
                 )
@@ -217,7 +214,7 @@ internal fun NowPlayingCoverTopActions(
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun NowPlayingFavoriteButton(
+internal fun NowPlayingFavoriteButton(
     isFavorite: Boolean,
     enabled: Boolean,
     buttonSize: Dp,
@@ -275,7 +272,7 @@ private fun NowPlayingCommentButton(
                 ).zIndex(1f)
         ) {
             Icon(
-                Icons.AutoMirrored.Outlined.Comment,
+                PlayerGlyphs.Comment,
                 contentDescription = stringResource(AppR.string.comment_entry),
                 modifier = Modifier.size(iconSize)
             )

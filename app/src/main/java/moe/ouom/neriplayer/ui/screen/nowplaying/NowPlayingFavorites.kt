@@ -82,7 +82,7 @@ internal fun rememberNowPlayingFavorite(
     LaunchedEffect(locallyLiked) {
         if (localOverride == locallyLiked) localOverride = null
     }
-    val remote = rememberNowPlayingNeteaseFavorite(song, remoteActionsEnabled, locallyLiked, onRemoteFailure)
+    val remote = rememberNowPlayingNeteaseFavorite(song, remoteActionsEnabled, onRemoteFailure)
     return NowPlayingFavoriteState(
         liked = remote?.liked ?: localOverride ?: locallyLiked,
         enabled = remote?.enabled ?: localPlaylistsReady,
@@ -101,7 +101,6 @@ private data class NowPlayingNeteaseFavorite(
 private fun rememberNowPlayingNeteaseFavorite(
     song: SongItem?,
     available: Boolean,
-    locallyLiked: Boolean,
     onFailure: suspend (reason: String?) -> Unit
 ): NowPlayingNeteaseFavorite? {
     val sync = remember { AppContainer.neteaseFavoriteSync }
@@ -110,10 +109,11 @@ private fun rememberNowPlayingNeteaseFavorite(
     val scope = rememberStorageSafeScope()
     var updating by remember { mutableStateOf(false) }
     val id = remember(song) { song?.let(FavoritesPlaylist::originalNeteaseSongId) }
-    if (!available || song == null || id == null || target == FavoriteTarget.LOCAL) return null
+    // 双向模式先保存本地，由歌单观察器统一同步，断网时也可点红心。
+    if (!available || song == null || id == null || target != FavoriteTarget.NETEASE) return null
 
     val visibleFavorites = favorites
-    val liked = visibleFavorites?.ids?.contains(id) ?: (target == FavoriteTarget.BOTH && locallyLiked)
+    val liked = visibleFavorites?.ids?.contains(id) == true
     return NowPlayingNeteaseFavorite(
         liked = liked,
         enabled = !updating,

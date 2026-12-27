@@ -137,7 +137,7 @@
     <string name="settings_cross_platform_sync_title">Cross-platform sync</string>
     <string name="settings_cross_platform_sync_desc">Sync history, favorites and playlists with your accounts</string>
     <string name="settings_play_history_sync_netease">Sync to NetEase Cloud Music</string>
-    <string name="settings_play_history_sync_netease_desc">Counts songs after 30 seconds or when they finish</string>
+    <string name="settings_play_history_sync_netease_desc">Reports actual listening time from one second onward when a track ends or changes</string>
     <string name="settings_play_history_sync_bili">Sync to Bilibili</string>
     <string name="settings_play_history_sync_bili_desc">Adds videos to your Bilibili watch history, unless it\'s paused</string>
     <string name="settings_play_history_sync_server">Sync to music servers</string>

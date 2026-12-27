@@ -140,4 +140,11 @@
     <string name="favorite_removed">已取消收藏</string>
     <string name="favorite_my_music">我喜歡的音樂</string>
     <string name="recent_clear_confirm">確定要清空全部最近播放記錄嗎？此操作無法復原。</string>
+    <string name="recent_source_netease_recent">最近播放</string>
+    <string name="recent_source_netease_ranking">聽歌排行</string>
+    <string name="recent_period_week">週榜</string>
+    <string name="recent_period_all">全部</string>
+    <string name="recent_ranking_empty">暫無資料</string>
+    <string name="recent_ranking_load_failed">載入失敗，請稍後重試</string>
+    <string name="recent_play_count">播放 %1$d 次</string>
 </resources>

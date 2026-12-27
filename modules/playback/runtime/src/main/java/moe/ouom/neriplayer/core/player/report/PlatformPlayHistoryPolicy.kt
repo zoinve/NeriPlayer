@@ -41,12 +41,9 @@ internal fun platformPlayHistoryTarget(song: SongItem): PlatformPlayHistoryTarge
     }
 }
 
-/**
- * 网易云只认一次像样的收听：至少听 30 秒；短歌播完且听过一半也算，
- * 来回切歌产生的几秒试听不上报，避免污染听歌排行。
- */
+/** 只在退出曲目时上报，忽略未满一秒的收听。 */
 internal fun shouldScrobbleNetease(event: PlatformPlayReportEvent): Boolean =
-    shouldScrobbleFinishedTrack(event)
+    event is PlatformPlayReportEvent.Finished && event.listenedMs >= 1_000L
 
 /**
  * 音乐服务器（Subsonic / OpenSubsonic）复用同样的有效收听阈值，

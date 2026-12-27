@@ -6,6 +6,7 @@ enum class FavoriteTarget {
     BOTH;
 
     companion object {
-        fun fromStorage(value: String?): FavoriteTarget = entries.firstOrNull { it.name == value } ?: LOCAL
+        fun fromStorage(value: String?): FavoriteTarget =
+            if (value == null) BOTH else entries.firstOrNull { it.name == value } ?: LOCAL
     }
 }

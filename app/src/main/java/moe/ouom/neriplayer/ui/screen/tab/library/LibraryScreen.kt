@@ -506,7 +506,7 @@ fun LibraryScreen(
                             onPlaylistClick = { stay(); onNeteasePlaylistClick(it) },
                             onAlbumClick = { stay(); onNeteaseAlbumClick(it) },
                             onCloudClick = { stay(); onNeteaseCloudClick() },
-                            showCloudEntry = ui.neteaseLoggedIn,
+                            showCloudEntry = false,
                             offlineMode = offlineMode
                         ) }
 

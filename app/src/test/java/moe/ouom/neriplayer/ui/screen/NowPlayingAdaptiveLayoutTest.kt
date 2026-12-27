@@ -1,9 +1,7 @@
 package moe.ouom.neriplayer.ui.screen
 
 import android.content.res.Configuration
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import androidx.compose.ui.unit.dp
 import moe.ouom.neriplayer.data.model.settings.lyrics.LyricFontScalePage
 import moe.ouom.neriplayer.data.model.settings.lyrics.LyricFontScales
@@ -362,8 +360,9 @@ class NowPlayingAdaptiveLayoutTest {
 
     @Test
     fun `only phone landscape uses the left pointing back icon`() {
-        assertSame(Icons.AutoMirrored.Outlined.ArrowBack, nowPlayingBackIcon(phoneLandscape = true))
-        assertSame(Icons.Outlined.KeyboardArrowDown, nowPlayingBackIcon(phoneLandscape = false))
+        assertSame(PlayerGlyphs.Back, nowPlayingBackIcon(phoneLandscape = true))
+        assertTrue(PlayerGlyphs.Back.autoMirror)
+        assertSame(PlayerGlyphs.Down, nowPlayingBackIcon(phoneLandscape = false))
     }
 
     @Test

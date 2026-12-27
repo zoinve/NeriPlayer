@@ -55,11 +55,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import moe.ouom.neriplayer.ui.component.overlay.DropdownMenu
 import moe.ouom.neriplayer.ui.component.overlay.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -174,6 +170,8 @@ import moe.ouom.neriplayer.ui.screen.nowplaying.cover.NowPlayingLyricsCoverFligh
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.nowPlayingLyricsCoverFlightEndpoint
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.nowPlayingLyricsCoverFlightRow
 import moe.ouom.neriplayer.ui.viewmodel.NowPlayingViewModel
+import moe.ouom.neriplayer.ui.screen.nowplaying.actions.ToolbarNeteasePlaylistPicker
+import moe.ouom.neriplayer.ui.screen.nowplaying.actions.NeteaseCollectionFeedbackHost
 import moe.ouom.neriplayer.ui.effect.rememberSystemPowerPressure
 import moe.ouom.neriplayer.ui.playback.gesture.modGestures
 import moe.ouom.neriplayer.ui.playback.gesture.modLyricHold
@@ -306,6 +304,7 @@ fun LyricsScreen(
     var showSleepTimer by remember { mutableStateOf(false) }
     var showVolumeSheet by remember { mutableStateOf(false) }
     var showAddSheet by remember { mutableStateOf(false) }
+    val nowPlayingViewModel = if (previewNotice == null) viewModel<NowPlayingViewModel>() else null
     val toolbarActions = rememberPlaybackToolbarActions(
         items = toolbarItems,
         previewNotice = previewNotice,
@@ -314,7 +313,11 @@ fun LyricsScreen(
         onQueue = { showQueueSheet = true },
         onSleepTimer = { showSleepTimer = true },
         onVolume = { showVolumeSheet = true },
-        onAddToPlaylist = { showAddSheet = true },
+        onAddToPlaylist = {
+            showAddSheet = nowPlayingViewModel?.neteasePlaylistCollection?.openFromToolbar(
+                currentSong, menu.audioInfo, offlineMode
+            ) == false
+        },
         onLyrics = onNavigateBack,
         lyricsShown = true
     )
@@ -421,7 +424,7 @@ fun LyricsScreen(
                     )
             ) {
                 Icon(
-                    Icons.Outlined.KeyboardArrowDown,
+                    PlayerGlyphs.Down,
                     contentDescription = stringResource(CoreCommonR.string.cd_back),
                     modifier = Modifier.size(lyricsTopActionIconSize)
                 )
@@ -580,7 +583,7 @@ fun LyricsScreen(
                     )
             ) {
                 Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                    imageVector = if (isFavorite) PlayerGlyphs.Liked else PlayerGlyphs.Heart,
                     contentDescription = if (isFavorite) stringResource(CoreCommonR.string.lyrics_favorited) else stringResource(CoreCommonR.string.lyrics_favorite),
                     modifier = Modifier.size(lyricsTopActionIconSize),
                     tint = if (isFavorite) {
@@ -612,14 +615,13 @@ fun LyricsScreen(
                     )
             ) {
                 Icon(
-                    Icons.Filled.MoreVert,
+                    PlayerGlyphs.More,
                     contentDescription = stringResource(CoreCommonR.string.lyrics_more_options),
                     modifier = Modifier.size(lyricsTopActionIconSize)
                 )
             }
-            if (showMoreOptions && currentSong != null) {
+            if (showMoreOptions && currentSong != null && nowPlayingViewModel != null) {
                 val queue by playbackSource.currentQueueFlow.collectAsStateWithLifecycle()
-                val nowPlayingViewModel: NowPlayingViewModel = viewModel()
                 MoreOptionsSheet(
                     viewModel = nowPlayingViewModel,
                     originalSong = currentSong!!,
@@ -831,7 +833,12 @@ fun LyricsScreen(
         }
         }
 
-        NeriOverlaySnackbarHost(hostState = snackbarHostState, bottomPadding = previewNoticeBottomPadding())
+        if (nowPlayingViewModel != null) {
+            ToolbarNeteasePlaylistPicker(nowPlayingViewModel.neteasePlaylistCollection, currentSong, menu.audioInfo, offlineMode)
+            NeteaseCollectionFeedbackHost(nowPlayingViewModel.neteaseCollectionFeedback, snackbarHostState, showMoreOptions)
+        } else {
+            NeriOverlaySnackbarHost(hostState = snackbarHostState, bottomPadding = previewNoticeBottomPadding())
+        }
 
         detailSong?.let { song ->
             LocalSongDetailsDialog(

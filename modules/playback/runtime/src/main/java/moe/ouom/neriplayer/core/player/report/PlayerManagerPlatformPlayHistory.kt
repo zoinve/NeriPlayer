@@ -76,12 +76,13 @@ internal class AppPlatformPlayHistoryPort(
     private val deviceName: () -> String,
     private val subsonicRepository: () -> SubsonicRepository?
 ) : PlatformPlayHistoryPort {
-    override fun neteaseSignedIn(): Boolean = neteaseClient().hasLogin()
+    override fun neteaseSession(): Any? = neteaseClient().historySessionToken()
 
     override suspend fun biliSignedIn(): Boolean = biliClient().hasPlayHistoryLogin()
 
-    override suspend fun scrobbleNetease(songId: Long, listenedSec: Long, durationSec: Long, completed: Boolean) {
-        neteaseClient().scrobbleSongCancellable(songId, listenedSec, durationSec, completed, deviceName())
+    override suspend fun scrobbleNetease(songId: Long, listenedSec: Long, durationSec: Long, completed: Boolean,
+                                         sourceId: Long, session: Any?) {
+        neteaseClient().scrobbleSongCancellable(songId, listenedSec, durationSec, completed, deviceName(), sourceId, session)
     }
 
     override suspend fun resolveBiliTarget(song: SongItem): BiliPlayHistoryTarget? =

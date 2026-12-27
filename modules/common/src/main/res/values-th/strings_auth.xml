@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">ซิงค์ข้ามแพลตฟอร์ม</string>
     <string name="settings_cross_platform_sync_desc">ซิงค์ประวัติ รายการโปรด และเพลย์ลิสต์กับบัญชีของคุณ</string>
     <string name="settings_play_history_sync_netease">ซิงค์ไปยัง NetEase Cloud Music</string>
-    <string name="settings_play_history_sync_netease_desc">นับเพลงหลังเล่น 30 วินาทีหรือเมื่อเล่นจบ</string>
+    <string name="settings_play_history_sync_netease_desc">ซิงค์เวลาที่ฟังจริงตั้งแต่ 1 วินาทีเมื่อเพลงจบหรือเปลี่ยนเพลง</string>
     <string name="settings_play_history_sync_bili">ซิงค์ไปยัง Bilibili</string>
     <string name="settings_play_history_sync_bili_desc">เพิ่มวิดีโอลงในประวัติการดูของ Bilibili เว้นแต่ถูกหยุดบันทึกไว้</string>
     <string name="settings_play_history_sync_server">ซิงค์ไปยังเซิร์ฟเวอร์เพลง</string>

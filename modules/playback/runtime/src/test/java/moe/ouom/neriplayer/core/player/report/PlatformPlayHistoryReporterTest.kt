@@ -63,7 +63,7 @@ class PlatformPlayHistoryReporterTest {
     }
 
     @Test
-    fun `short skips and disabled switches never reach netease`() = runTest {
+    fun `short listens reach netease once but disabled switches do not`() = runTest {
         val enabled = reporter(PlayHistorySyncFlags(netease = true))
         play(enabled, netease(1L), listenMs = 12_000)
         enabled.onPlayerState(netease(2L), playing = true, positionMs = 0L)
@@ -73,7 +73,19 @@ class PlatformPlayHistoryReporterTest {
         disabled.onPlayerState(null, playing = false, positionMs = 0L)
         drain()
 
-        assertTrue(port.scrobbles.isEmpty())
+        assertEquals(listOf(1L to 12L), port.scrobbles)
+    }
+
+    @Test
+    fun `account switch drops both queued and partially listened songs`() = runTest {
+        val reporter = reporter(PlayHistorySyncFlags(netease = true))
+        play(reporter, netease(1L), 3_000)
+        play(reporter, netease(2L), 4_000)
+        port.account = Any()
+        play(reporter, netease(3L), 2_000)
+        reporter.onPlayerState(null, false, 0L)
+        drain()
+        assertEquals(listOf(3L to 2L), port.scrobbles)
     }
 
     @Test
@@ -188,7 +200,7 @@ class PlatformPlayHistoryReporterTest {
         reporter.onPlayerState(netease(2L), playing = true, positionMs = 0L)
         drain()
 
-        assertTrue(port.scrobbles.isEmpty())
+        assertEquals(listOf(1L to 5L), port.scrobbles)
     }
 
     @Test
@@ -209,12 +221,12 @@ class PlatformPlayHistoryReporterTest {
     }
 
     @Test
-    fun `netease policy accepts a finished short song only when half of it was heard`() {
+    fun `netease requires one real second and an exit boundary`() {
         val shortSong = netease(1L).copy(durationMs = 40_000L)
 
         assertTrue(shouldScrobbleNetease(finished(shortSong, listenedMs = 20_000L, completed = true)))
-        assertFalse(shouldScrobbleNetease(finished(shortSong, listenedMs = 19_000L, completed = true)))
-        assertFalse(shouldScrobbleNetease(finished(shortSong, listenedMs = 25_000L, completed = false)))
+        assertFalse(shouldScrobbleNetease(finished(shortSong, listenedMs = 999L, completed = true)))
+        assertTrue(shouldScrobbleNetease(finished(shortSong, listenedMs = 1_000L, completed = false)))
         assertFalse(
             shouldScrobbleNetease(PlatformPlayReportEvent.Heartbeat(shortSong, positionMs = 0L, listenedMs = 60_000L))
         )
@@ -369,6 +381,8 @@ class PlatformPlayHistoryReporterTest {
 
     private class FakePort : PlatformPlayHistoryPort {
         var neteaseLogin = true
+        var account = Any()
+        override fun neteaseSession(): Any? = account.takeIf { neteaseLogin }
         var biliTarget: BiliPlayHistoryTarget? = BiliPlayHistoryTarget(170001L, 279786L, "BV17x411w7KC")
         val scrobbles = mutableListOf<Pair<Long, Long>>()
         val scrobbleDetails = mutableListOf<Pair<Long, Boolean>>()
@@ -377,9 +391,9 @@ class PlatformPlayHistoryReporterTest {
         var biliResolutions = 0
         var resolveGate: CompletableDeferred<Unit>? = null
 
-        override fun neteaseSignedIn(): Boolean = neteaseLogin
         override suspend fun biliSignedIn(): Boolean = true
-        override suspend fun scrobbleNetease(songId: Long, listenedSec: Long, durationSec: Long, completed: Boolean) {
+        override suspend fun scrobbleNetease(songId: Long, listenedSec: Long, durationSec: Long, completed: Boolean,
+                                             sourceId: Long, session: Any?) {
             scrobbles += songId to listenedSec
             scrobbleDetails += durationSec to completed
         }

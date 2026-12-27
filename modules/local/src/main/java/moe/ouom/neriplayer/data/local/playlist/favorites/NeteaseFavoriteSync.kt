@@ -4,6 +4,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -81,6 +85,27 @@ class NeteaseFavoriteSync(
 
     fun invalidateAccount() {
         snapshot.update { it?.takeIf { value -> value.session.isCurrent } }
+    }
+
+    // 只观察网易云成员变化。合并连续编辑，但不取消正在写入的同步。
+    suspend fun observeLocalChanges() {
+        val repository = requireLocalFavorites()
+        repository.playlists.map { lists ->
+            FavoritesPlaylist.firstOrNull(lists)?.let { localNeteaseFavoriteSongs(it.songs).keys }
+        }.filterNotNull().distinctUntilChanged().drop(1).conflate().collect {
+            refreshBoth()
+        }
+    }
+
+    /** 返回比对后的云端 ID，供红心详情页判断是否要重新拉取。 */
+    suspend fun refreshBoth(owner: Long? = null): Set<Long>? = perform<Set<Long>?>({ null }) {
+        if (settings.favoriteTargetFlow.first() != FavoriteTarget.BOTH) return@perform null
+        val session = client().openFavoriteSession() ?: return@perform null
+        val account = session.accountId()
+        if (owner != null && owner != account) return@perform null
+        val current = loadSnapshot(session, account)
+        reconcile(current, retrySkipped = false)
+        snapshot.value?.takeIf { it.session === session && session.isCurrent }?.ids
     }
 
     suspend fun setTarget(target: FavoriteTarget) {
@@ -202,9 +227,10 @@ class NeteaseFavoriteSync(
         return NeteaseFavoriteSyncResult.Synced()
     }
 
-    private fun loadSnapshot(): Snapshot {
-        val session = client().openFavoriteSession() ?: error("NetEase login required")
-        val account = session.accountId()
+    private fun loadSnapshot(
+        session: NeteaseClient.FavoriteSession = client().openFavoriteSession() ?: error("NetEase login required"),
+        account: Long = session.accountId()
+    ): Snapshot {
         val ids = session.likedIds(account)
         return Snapshot(session, account, ids, pending = acceptedIds(account) - ids).also(::publish)
     }
@@ -221,7 +247,9 @@ class NeteaseFavoriteSync(
         localSongs(repository.playlists.value)
 
     private fun localSongs(playlists: List<LocalPlaylist>): Map<Long, List<SongItem>> =
-        localNeteaseFavoriteSongs(FavoritesPlaylist.firstOrNull(playlists)?.songs.orEmpty())
+        localNeteaseFavoriteSongs(checkNotNull(FavoritesPlaylist.firstOrNull(playlists)) {
+            "Missing favorites playlist is not an empty playlist"
+        }.songs)
 
     private suspend fun reconcile(current: Snapshot, retrySkipped: Boolean): NeteaseFavoriteSyncResult.Synced {
         val repository = requireLocalFavorites()

@@ -129,6 +129,7 @@ internal class NeteaseRequestSession(
         "NMTID" to newNeteaseSessionCookieValue()
     )
     internal val personalizedSessionLock = Any()
+    val historyToken = Any()
     private var preheatedAuthCookieFingerprint: String? = null
 
     internal val cookieJar = object : CookieJar {

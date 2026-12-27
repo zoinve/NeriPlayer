@@ -229,11 +229,12 @@ class PlayerManagerLeafPortsTest {
     fun `history authentication uses the injected platform clients`() = runTest {
         val netease = mock(NeteaseClient::class.java)
         val bili = mock(BiliClient::class.java)
-        `when`(netease.hasLogin()).thenReturn(true)
+        val account = Any()
+        `when`(netease.historySessionToken()).thenReturn(account)
         `when`(bili.hasPlayHistoryLogin()).thenReturn(false)
         val port = AppPlatformPlayHistoryPort({ netease }, { bili }, { "一加 15" }, { null })
 
-        assertTrue(port.neteaseSignedIn())
+        assertSame(account, port.neteaseSession())
         assertFalse(port.biliSignedIn())
     }
 

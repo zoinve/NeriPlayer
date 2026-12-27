@@ -134,6 +134,13 @@ class NeteaseCollectionDetailViewModel internal constructor(
     }
 
     fun startPlaylist(playlist: PlaylistSummary, forceRefresh: Boolean = false, offlineMode: Boolean = false, owner: Any? = null) {
+        startPlaylistLoad(playlist, forceRefresh, offlineMode, owner, compareHearts = true)
+    }
+
+    private fun startPlaylistLoad(
+        playlist: PlaylistSummary, forceRefresh: Boolean, offlineMode: Boolean,
+        owner: Any?, compareHearts: Boolean
+    ) {
         playlistLoadJob?.cancel()
         playlistLoadGeneration += 1L
         val loadGeneration = playlistLoadGeneration
@@ -176,6 +183,7 @@ class NeteaseCollectionDetailViewModel internal constructor(
                 playlist = entryPlaylist,
                 forceRefresh = forceRefresh,
                 loadGeneration = loadGeneration,
+                compareHearts = compareHearts,
                 offlineMode = offlineMode
             )
         }
@@ -185,6 +193,7 @@ class NeteaseCollectionDetailViewModel internal constructor(
         playlist: PlaylistSummary,
         forceRefresh: Boolean,
         loadGeneration: Long,
+        compareHearts: Boolean,
         offlineMode: Boolean
     ) {
         var radarCacheContext = neteaseRadarCacheContext(cookieRepo.getCookiesOnce())
@@ -233,6 +242,18 @@ class NeteaseCollectionDetailViewModel internal constructor(
             NPLogger.d(TAG_PD, "NetEase playlist detail received: playlistId=${playlist.id}, length=${raw.length}, head=${raw.take(200)}")
 
             val parsed = parseNeteasePlaylistDetailResponse(raw, responseErrors)
+            val owner = parsed.likedOwner
+            if (compareHearts && owner != null && parsed.header.id == playlist.id) {
+                // 大歌单合并不阻塞展示；只有当前页面仍在且云端有变化时才重载一次。
+                viewModelScope.launch {
+                    val ids = AppContainer.neteaseFavoriteSync.refreshBoth(owner) ?: return@launch
+                    if (ids != parsed.trackIds.toSet() &&
+                        isCurrentPlaylistLoad(playlist, loadGeneration, radarCacheContext) && !currentOfflineMode
+                    ) {
+                        startPlaylistLoad(playlist, true, false, currentOwner, compareHearts = false)
+                    }
+                }
+            }
             val displayHeader = resolveNeteasePlaylistDisplayHeader(
                 playlist = playlist,
                 detailHeader = parsed.header,

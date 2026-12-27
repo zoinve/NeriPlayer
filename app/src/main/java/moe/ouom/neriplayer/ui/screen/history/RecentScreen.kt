@@ -69,6 +69,10 @@ import moe.ouom.neriplayer.ui.component.control.Checkbox
 import moe.ouom.neriplayer.ui.component.overlay.DropdownMenu
 import moe.ouom.neriplayer.ui.component.overlay.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryScrollableTabRow
+import moe.ouom.neriplayer.ui.region.rememberLocalOnlySetting
 import androidx.compose.material3.Icon
 import moe.ouom.neriplayer.ui.component.control.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -154,8 +158,17 @@ fun RecentScreen(
     val repo = AppContainer.playHistoryRepo
     val history by repo.historyFlow.collectAsStateWithLifecycle()
 
-    val recentSongs = rememberRecentSongs(history)
-    val hasHistory = history.isNotEmpty()
+    val localOnly = rememberLocalOnlySetting()
+    val cookies by AppContainer.neteaseCookieRepo.cookieFlow.collectAsStateWithLifecycle()
+    val account = cookies["MUSIC_U"]?.takeUnless { it.isBlank() || offlineMode || localOnly }
+    var source by remember(account) {
+        mutableStateOf(if (account == null) HistorySource.LOCAL else HistorySource.RECENT)
+    }
+    val local = source == HistorySource.LOCAL
+    var refresh by remember(source, account) { mutableStateOf(0) }
+    val cloud = rememberCloudHistory(source, account, refresh)
+    val recentSongs = if (local) rememberRecentSongs(history) else cloud.snapshot
+    val hasHistory = if (local) history.isNotEmpty() else recentSongs.rows.isNotEmpty()
 
     val context = LocalContext.current
     val mini = LocalMiniPlayerHeight.current
@@ -243,6 +256,13 @@ fun RecentScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var pendingDeleteSongs by remember { mutableStateOf<List<SongItem>>(emptyList()) }
 
+    LaunchedEffect(source, account) {
+        exitSelection()
+        showClearConfirm = false
+        showDeleteConfirm = false
+        pendingDeleteSongs = emptyList()
+        listState.scrollToItem(0)
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             contentWindowInsets = NavigationHostPageContentWindowInsets,
@@ -266,12 +286,14 @@ fun RecentScreen(
                         },
                         onSongClick = onSongClick,
                         onRequestClear = { showClearConfirm = true },
+                        canClear = local,
                         modifier = Modifier.scrollToTopOnTitleBarTap { listState.scrollToTopForReselect() }
                     )
                 } else {
                     RecentSelectionTopBar(
                         displayedSongs = displayedSongs,
                         selectedKeys = selectedKeys,
+                        canDelete = local,
                         onExitSelection = { exitSelection() },
                         onSelectedKeysChange = { selectedKeys = it },
                         onRequestDelete = { songs ->
@@ -286,21 +308,39 @@ fun RecentScreen(
                 }
             }
         ) { padding ->
-            if (history.isEmpty()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentAlignment = Alignment.Center
-                ) { Text(stringResource(CoreCommonR.string.recent_no_history)) }
-                return@Scaffold
-            }
-
             Column(
                 Modifier
                     .padding(padding)
                     .exploreCenteredMaxWidth(ExploreSearchContentMaxWidth)
             ) {
+                if (account != null && !selectionMode) {
+                    PrimaryScrollableTabRow(selectedTabIndex = source.ordinal, edgePadding = 0.dp) {
+                        HistorySource.entries.forEach { tab ->
+                            val label = when (tab) {
+                                HistorySource.LOCAL -> CoreCommonR.string.library_tab_local
+                                HistorySource.RECENT -> CoreCommonR.string.recent_source_netease_recent
+                                HistorySource.WEEK -> CoreCommonR.string.recent_period_week
+                                HistorySource.ALL -> CoreCommonR.string.recent_period_all
+                            }
+                            Tab(
+                                selected = source == tab,
+                                onClick = { if (source == tab && !cloud.loading) refresh++ else source = tab },
+                                text = { Text(stringResource(label)) }
+                            )
+                        }
+                    }
+                }
+                if (!hasHistory) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        when {
+                            cloud.loading -> CircularProgressIndicator()
+                            cloud.failed -> Text(stringResource(CoreCommonR.string.recent_ranking_load_failed))
+                            local -> Text(stringResource(CoreCommonR.string.recent_no_history))
+                            else -> Text(stringResource(CoreCommonR.string.recent_ranking_empty))
+                        }
+                    }
+                    return@Column
+                }
                 AnimatedVisibility(showSearch && !selectionMode) {
                     OutlinedTextField(
                         value = query,
@@ -329,6 +369,7 @@ fun RecentScreen(
                         val isFavoriteSong = favoriteSongLookup?.contains(song) == true
                         RecentRowRich(
                             index = index + 1,
+                            playCount = row.playCount,
                             song = song,
                             downloadPresenceVersion = downloadPresenceVersion,
                             selectionMode = selectionMode,
@@ -433,7 +474,7 @@ fun RecentScreen(
     }
 
     // 清空确认弹窗
-    if (showClearConfirm) {
+    if (local && showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
             title = { Text(stringResource(CoreCommonR.string.recent_clear)) },
@@ -451,7 +492,7 @@ fun RecentScreen(
     }
 
     // 删除确认弹窗 (单条/多选共用)
-    if (showDeleteConfirm) {
+    if (local && showDeleteConfirm) {
         val deleteCount = pendingDeleteSongs.size
         val deleteMessage = if (deleteCount <= 1) {
             val songName = pendingDeleteSongs.firstOrNull()?.displayName().orEmpty()
@@ -510,6 +551,7 @@ internal fun RecentBrowseTopBar(
     onToggleSearch: () -> Unit,
     onSongClick: (List<SongItem>, Int) -> Unit,
     onRequestClear: () -> Unit,
+    canClear: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     TopAppBar(
@@ -561,7 +603,7 @@ internal fun RecentBrowseTopBar(
             }
 
             // 清空
-            HapticIconButton(
+            if (canClear) HapticIconButton(
                 onClick = { if (hasHistory) onRequestClear() },
                 enabled = hasHistory
             ) {
@@ -587,10 +629,11 @@ internal fun RecentSelectionTopBar(
     onExitSelection: () -> Unit,
     onSelectedKeysChange: (Set<String>) -> Unit,
     onRequestDelete: (List<SongItem>) -> Unit,
+    canDelete: Boolean = true,
     onPlaySelected: (List<SongItem>) -> Unit
 ) {
     val allSelected =
-        selectedKeys.size == displayedSongs.size && displayedSongs.isNotEmpty()
+        displayedSongs.isNotEmpty() && displayedSongs.all { it.stableKey() in selectedKeys }
     TopAppBar(
         title = {
             Text(
@@ -631,7 +674,7 @@ internal fun RecentSelectionTopBar(
 
             Spacer(Modifier.width(8.dp))
 
-            HapticIconButton(
+            if (canDelete) HapticIconButton(
                 enabled = selectedKeys.isNotEmpty(),
                 onClick = {
                     val selectedSongs =
@@ -669,6 +712,7 @@ internal fun RecentSelectionTopBar(
 @Composable
 internal fun RecentRowRich(
     index: Int,
+    playCount: Int? = null,
     song: SongItem,
     downloadPresenceVersion: Int,
     selectionMode: Boolean,
@@ -727,7 +771,8 @@ internal fun RecentRowRich(
         RecentRowText(
             song = song,
             primaryTitle = primaryTitle,
-            secondaryText = secondaryText,
+            secondaryText = if (playCount == null) secondaryText
+                else "${stringResource(CoreCommonR.string.recent_play_count, playCount)} · $secondaryText",
             downloadPresenceVersion = downloadPresenceVersion,
             modifier = Modifier.weight(1f)
         )

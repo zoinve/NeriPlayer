@@ -64,6 +64,7 @@ internal data class NowPlayingTrackIdentityPresentation(
 
 internal enum class NowPlayingTrackIdentityLayout {
     Expanded,
+    PhonePortrait,
     Compact,
     LargeCover
 }
@@ -77,6 +78,9 @@ internal fun resolveNowPlayingTrackIdentityPresentation(
     )
     NowPlayingTrackIdentityLayout.Expanded -> NowPlayingTrackIdentityPresentation(
         typography.headlineSmall, typography.bodyLarge, Alignment.CenterHorizontally, Modifier
+    )
+    NowPlayingTrackIdentityLayout.PhonePortrait -> NowPlayingTrackIdentityPresentation(
+        typography.headlineSmall, typography.bodyLarge, Alignment.Start, Modifier.fillMaxWidth()
     )
     NowPlayingTrackIdentityLayout.LargeCover -> NowPlayingTrackIdentityPresentation(
         typography.headlineMedium,

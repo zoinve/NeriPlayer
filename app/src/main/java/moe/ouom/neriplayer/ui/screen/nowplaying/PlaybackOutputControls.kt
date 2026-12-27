@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WifiTethering
+import androidx.compose.material.icons.filled.Headset
+import androidx.compose.material.icons.filled.SpeakerGroup
+import androidx.compose.material.icons.outlined.CastConnected
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import moe.ouom.neriplayer.ui.component.control.OutlinedButton
@@ -56,7 +59,13 @@ internal fun PlaybackOutputIcon(
     tint: androidx.compose.ui.graphics.Color = androidx.compose.material3.LocalContentColor.current
 ) {
     Icon(
-        imageVector = if (roomActive) Icons.Outlined.WifiTethering else device.second,
+        imageVector = when {
+            roomActive -> PlayerGlyphs.Room
+            device.second === Icons.Default.Headset -> PlayerGlyphs.Headphones
+            device.second === Icons.Outlined.CastConnected -> PlayerGlyphs.Output
+            device.second === Icons.Default.SpeakerGroup -> PlayerGlyphs.Volume
+            else -> device.second
+        },
         contentDescription = if (roomActive) stringResource(CoreR.string.lan_manage)
             else stringResource(CoreR.string.playback_output_and_listen_together, device.first),
         tint = tint,

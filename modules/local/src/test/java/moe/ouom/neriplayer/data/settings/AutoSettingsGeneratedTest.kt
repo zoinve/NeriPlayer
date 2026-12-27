@@ -468,7 +468,7 @@ class AutoSettingsGeneratedTest {
         assertEquals(favoriteTargetSetting.key, favoriteTargetMetadata.keyName)
         assertEquals(SettingValueType.String, favoriteTargetMetadata.valueType)
         assertEquals(SettingAccessMode.KeyOnly, favoriteTargetMetadata.access)
-        assertEquals("LOCAL", favoriteTargetSetting.defaultValue)
+        assertEquals("BOTH", favoriteTargetSetting.defaultValue)
         assertEquals(CoreCommonR.string.favorite_target_title, favoriteTargetMetadata.titleRes)
         assertTrue(
             AutoSettingsBackupKeys.stringKeys.none { it.name == AutoSettingsKeys.FAVORITE_TARGET.name }

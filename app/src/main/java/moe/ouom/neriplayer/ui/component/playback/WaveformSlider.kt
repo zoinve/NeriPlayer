@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import moe.ouom.neriplayer.ui.theme.NeriDesign
 import moe.ouom.neriplayer.ui.theme.NeriMotion
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -102,10 +101,11 @@ fun WaveformSlider(
     activeTint: Color = MaterialTheme.colorScheme.primary,
     durationMs: Long = 0L,
     playbackSpeed: Float = 1f,
-    playbackSessionKey: String? = null
+    playbackSessionKey: String? = null,
+    waveformEnabled: Boolean = false
 ) {
     val clampedValue = normalizeWaveProgress(value)
-    val flatStyle = NeriDesign.isClean
+    val flatStyle = !waveformEnabled
     val onSurface = MaterialTheme.colorScheme.onSurface
     val activeColor = when {
         !enabled -> onSurface.copy(alpha = .38f)
@@ -148,7 +148,7 @@ fun WaveformSlider(
     var phase by remember { mutableFloatStateOf(0f) }
     val lifecycleOwner = LocalLifecycleOwner.current
     val animationsEnabled = ValueAnimator.areAnimatorsEnabled()
-    val isWaitingPulseAnimating = animationsEnabled && isPlaybackWaiting && !isDragging
+    val isWaitingPulseAnimating = waveformEnabled && animationsEnabled && isPlaybackWaiting && !isDragging
     val isWaveAnimating =
         animationsEnabled && enabled && isPlaying && !isPlaybackWaiting && !isDragging
     val isProgressPredicting = shouldPredictWaveProgress(
@@ -276,9 +276,9 @@ fun WaveformSlider(
                         phase = phase,
                         amplitude = animatedAmplitude,
                         dragEmphasis = dragEmphasis,
-                        waiting = isPlaybackWaiting && !isDragging
+                        waiting = waveformEnabled && isPlaybackWaiting && !isDragging
                     )
-                    pace.onDraw(size.width, moving = frame.waiting || chorusInk?.isStillAt(frame.progress) == false)
+                    pace.onDraw(size.width, moving = frame.waiting || (waveformEnabled && chorusInk?.isStillAt(frame.progress) == false))
                     drawSeekTrack(flatStyle, frame, ink, chorusInk, trackPaths)
                 }
             }

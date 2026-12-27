@@ -37,8 +37,7 @@ private val WaveStopIndicatorSize = 4.dp
 private val FlatTrackThickness = 6.dp
 private val FlatTrackDragThickness = 12.dp
 
-// 高潮段: 轨道半高增加多少, 以及波浪振幅放大多少
-private val FlatSwellHalfHeight = 3.2.dp
+// 波浪模式高潮段的轨道增高与振幅放大
 private val WaveSwellHalfHeight = 2.4.dp
 private const val WAVE_SWELL_AMPLITUDE = 1.1f
 private val SwellSampleSpacing = 1.dp
@@ -61,19 +60,10 @@ internal class SeekTrackFrame(
     val waiting: Boolean
 )
 
-/** 反复使用的路径。播放时每帧都要重画，底轨的形状多半没变，留着上一帧的就不必重新计算和栅格化。 */
+/** 波浪模式复用的路径与采样缓冲。 */
 internal class SeekTrackPaths {
     val moving = Path()
     val waveBottom = FloatArray(MAX_WAVE_SEGMENTS + 1)
-    private val resting = Path()
-    private var restingShape: Any? = null
-
-    /** [shape] 为 null 表示形状还在变，每次都重建。 */
-    inline fun resting(shape: Any?, build: (Path) -> Unit): Path {
-        if (shape == null || shape != restingShape) build(resting)
-        restingShape = shape
-        return resting
-    }
 }
 
 internal fun DrawScope.drawSeekTrack(
@@ -84,27 +74,24 @@ internal fun DrawScope.drawSeekTrack(
     paths: SeekTrackPaths
 ) {
     when {
-        flat -> drawFlatTrack(frame, ink, chorus, paths)
+        flat -> drawFlatTrack(frame, ink, chorus)
         frame.waiting -> drawWaitingPulse(frame, ink, chorus)
         else -> drawWaveTrack(frame, ink, chorus, paths)
     }
 }
 
-private fun DrawScope.drawFlatTrack(frame: SeekTrackFrame, ink: SeekTrackInk, chorus: ChorusInk?, paths: SeekTrackPaths) {
+private fun DrawScope.drawFlatTrack(frame: SeekTrackFrame, ink: SeekTrackInk, chorus: ChorusInk?) {
     val centerY = size.height / 2
     val progressPx = frame.progress * size.width
     val half = lerp(FlatTrackThickness, FlatTrackDragThickness, frame.dragEmphasis).toPx() / 2f
-    val lift = FlatSwellHalfHeight.toPx()
-    val halfAt = { x: Float -> half + lift * chorus.liftAt(x / size.width, frame) }
-    val shape = if (chorus == null || chorus.isStillAt(frame.progress)) Triple(size, half, chorus) else null
-    val base = paths.resting(shape) { buildSlab(it, 0f, size.width, chorus, halfAt) }
-    drawPath(base, chorus?.inactiveBrush ?: SolidColor(ink.inactive))
+    val topLeft = Offset(0f, centerY - half)
+    val radius = CornerRadius(half)
+    drawRoundRect(chorus?.inactiveBrush ?: SolidColor(ink.inactive), topLeft, Size(size.width, half * 2f), radius)
     if (frame.waiting) drawWaitingSheen(frame.phase, half, ink.active)
     if (progressPx > 0f) {
         // 矩形裁剪按整像素对齐, 慢速推进时边缘会跳格; 直接画到小数坐标让抗锯齿负责亚像素移动
         val end = progressPx.coerceAtLeast(half * 2f).coerceAtMost(size.width)
-        buildSlab(paths.moving, 0f, end, chorus, halfAt)
-        drawPath(paths.moving, chorus?.activeBrush ?: SolidColor(ink.active))
+        drawRoundRect(chorus?.activeBrush ?: SolidColor(ink.active), topLeft, Size(end, half * 2f), radius)
     }
 }
 

@@ -266,6 +266,26 @@ internal fun BoxScope.NeteaseCollectionFeedbackHost(
     if (!menuOpen) NeriOverlaySnackbarHost(host, bottomPadding = previewNoticeBottomPadding())
 }
 
+@Composable
+internal fun ToolbarNeteasePlaylistPicker(
+    owner: NowPlayingNeteasePlaylistOwner,
+    song: SongItem?,
+    audioInfo: PlaybackAudioInfo?,
+    offlineMode: Boolean
+) {
+    val state by owner.state.collectAsStateWithLifecycle()
+    if (state.toolbarSongId == null) return
+    LaunchedEffect(owner, song, audioInfo) { owner.updatePlayback(song, audioInfo) }
+    DisposableEffect(owner) { onDispose { if (owner.state.value.toolbarSongId != null) owner.dismiss() } }
+    NeteaseRemotePlaylistPickerDialog(
+        playlists = state.playlists,
+        loading = state.loading,
+        errorMessage = state.error,
+        onPlaylistClick = { owner.select(it, song, audioInfo, offlineMode) },
+        onDismissRequest = owner::dismiss
+    )
+}
+
 /** 选择器只在提交被接受时收起更多菜单。 */
 @Composable
 internal fun NeteasePlaylistCollectionAction(
@@ -278,7 +298,7 @@ internal fun NeteasePlaylistCollectionAction(
 ) {
     val state by owner.state.collectAsStateWithLifecycle()
     LaunchedEffect(owner, song, audioInfo) { owner.updatePlayback(song, audioInfo) }
-    DisposableEffect(owner) { onDispose { owner.dismiss() } }
+    DisposableEffect(owner) { onDispose { if (owner.state.value.toolbarSongId == null) owner.dismiss() } }
     if (!canCollectToNeteasePlaylist(song, audioInfo)) return
     MoreOptionsItem(
         title = stringResource(CoreCommonR.string.nowplaying_netease_playlist_collect),
@@ -287,7 +307,7 @@ internal fun NeteasePlaylistCollectionAction(
         busy = state.submitting,
         onClick = { owner.open(song, audioInfo, offlineMode) }
     )
-    if (state.song != null) {
+    if (state.song != null && state.toolbarSongId == null) {
         NeteaseRemotePlaylistPickerDialog(
             playlists = state.playlists,
             loading = state.loading,

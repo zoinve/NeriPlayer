@@ -4,8 +4,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Shuffle
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,7 +16,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import moe.ouom.neriplayer.common.R as CoreCommonR
@@ -118,7 +116,7 @@ internal fun NowPlayingShuffleModeButton(
         Crossfade(targetState = mode, label = "nowPlayingShuffleMode") { shown ->
             if (shown == NowPlayingShuffleMode.HEARTBEAT) {
                 Icon(
-                    painter = painterResource(CoreCommonR.drawable.ic_heartbeat_pulse_24),
+                    imageVector = PlayerGlyphs.Pulse,
                     contentDescription = stringResource(CoreCommonR.string.heartbeat_mode_content_description),
                     modifier = Modifier.size(iconSize),
                     tint = tint
@@ -144,7 +142,7 @@ private fun ShuffleIconWithHeartbeatBadge(showBadge: Boolean, iconSize: Dp, tint
     // 角标只是视觉提示，无障碍标签保持「随机播放」：读屏和界面测试都按这个名字找按钮
     val description = stringResource(CoreCommonR.string.player_shuffle)
     if (!showBadge) {
-        Icon(Icons.Outlined.Shuffle, contentDescription = description, modifier = Modifier.size(iconSize), tint = tint)
+        Icon(PlayerGlyphs.Shuffle, contentDescription = description, modifier = Modifier.size(iconSize), tint = tint)
         return
     }
     val badgeSize = iconSize * ShuffleHeartbeatBadgeScale
@@ -154,7 +152,7 @@ private fun ShuffleIconWithHeartbeatBadge(showBadge: Boolean, iconSize: Dp, tint
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     ) {
         Icon(
-            Icons.Outlined.Shuffle,
+            PlayerGlyphs.Shuffle,
             contentDescription = description,
             tint = tint,
             modifier = Modifier
@@ -171,7 +169,7 @@ private fun ShuffleIconWithHeartbeatBadge(showBadge: Boolean, iconSize: Dp, tint
                 }
         )
         Icon(
-            painter = painterResource(CoreCommonR.drawable.ic_heartbeat_pulse_24),
+            imageVector = PlayerGlyphs.Pulse,
             contentDescription = null,
             tint = tint,
             modifier = Modifier.align(Alignment.BottomEnd).size(badgeSize)

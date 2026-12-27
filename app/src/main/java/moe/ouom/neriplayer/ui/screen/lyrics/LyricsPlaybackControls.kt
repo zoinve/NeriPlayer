@@ -15,11 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +31,7 @@ import moe.ouom.neriplayer.common.R as CoreCommonR
 import moe.ouom.neriplayer.data.model.settings.playback.PlaybackControlSize
 import moe.ouom.neriplayer.ui.component.playback.NeriPlayPauseButton
 import moe.ouom.neriplayer.ui.component.playback.PlaybackControlIndicator
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import moe.ouom.neriplayer.ui.component.playback.lan.LanPlayerControls
 import moe.ouom.neriplayer.ui.component.playback.scaleButtonSize
 import moe.ouom.neriplayer.ui.component.playback.scaleIconSize
@@ -97,7 +93,7 @@ internal fun LyricsTransportControls(
             .size(secondaryControlSize)
         ) {
             Icon(
-                if (NeriDesign.isClean) Icons.Rounded.SkipPrevious else Icons.Outlined.SkipPrevious,
+                PlayerGlyphs.Previous,
                 contentDescription = stringResource(CoreCommonR.string.lyrics_previous),
                 modifier = Modifier.size(secondaryControlIconSize)
             )
@@ -124,6 +120,7 @@ internal fun LyricsTransportControls(
                 .size(primaryControlSize)
         ) {
             PlaybackControlIndicator(
+                fullPlayer = true,
                 isPlaying = state.playing,
                 isPlaybackWaiting = state.waiting,
                 immediateWaiting = lanControls.preparing,
@@ -157,7 +154,7 @@ internal fun LyricsTransportControls(
                 .size(secondaryControlSize)
         ) {
             Icon(
-                if (NeriDesign.isClean) Icons.Rounded.SkipNext else Icons.Outlined.SkipNext,
+                PlayerGlyphs.Next,
                 contentDescription = stringResource(CoreCommonR.string.lyrics_next),
                 modifier = Modifier.size(secondaryControlIconSize)
             )

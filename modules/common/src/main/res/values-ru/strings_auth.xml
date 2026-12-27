@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">Синхронизация с платформами</string>
     <string name="settings_cross_platform_sync_desc">История, избранное и плейлисты с вашими аккаунтами</string>
     <string name="settings_play_history_sync_netease">В NetEase Cloud Music</string>
-    <string name="settings_play_history_sync_netease_desc">Учитывает треки после 30 секунд или по окончании</string>
+    <string name="settings_play_history_sync_netease_desc">Синхронизирует прослушивания от одной секунды при смене или окончании трека</string>
     <string name="settings_play_history_sync_bili">В Bilibili</string>
     <string name="settings_play_history_sync_bili_desc">Добавляет видео в историю Bilibili, если она не на паузе</string>
     <string name="settings_play_history_sync_server">На музыкальные серверы</string>

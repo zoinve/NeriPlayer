@@ -26,8 +26,6 @@ package moe.ouom.neriplayer.ui.screen.nowplaying
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.currentNowPlayingCoverViewport
 import moe.ouom.neriplayer.ui.screen.nowplaying.toolbar.rememberPlaybackToolbarActions
 import moe.ouom.neriplayer.data.model.settings.playback.PlaybackToolbarItem
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import moe.ouom.neriplayer.ui.theme.NeriDesign
 import moe.ouom.neriplayer.ui.haptic.performHapticFeedback
 import moe.ouom.neriplayer.data.identity.sameIdentityAs
@@ -63,11 +61,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -144,6 +137,7 @@ import moe.ouom.neriplayer.ui.component.playback.PlaybackSourceType
 import moe.ouom.neriplayer.ui.component.playback.SleepTimerSheet
 import moe.ouom.neriplayer.ui.component.playback.resolvePlaybackWaiting
 import moe.ouom.neriplayer.ui.screen.nowplaying.actions.NeteaseCollectionFeedbackHost
+import moe.ouom.neriplayer.ui.screen.nowplaying.actions.ToolbarNeteasePlaylistPicker
 import moe.ouom.neriplayer.ui.feedback.showNeriSnackbar
 import moe.ouom.neriplayer.ui.theme.LocalNeriTargetColorScheme
 import moe.ouom.neriplayer.ui.component.lyrics.resolveLyricSeekPosition
@@ -154,6 +148,7 @@ import moe.ouom.neriplayer.ui.util.hasKnownEmptyLocalCover
 import moe.ouom.neriplayer.ui.viewmodel.tab.AlbumSummary
 import moe.ouom.neriplayer.ui.viewmodel.tab.PlaylistSummary
 import moe.ouom.neriplayer.ui.component.playback.NeriPlayPauseButton
+import moe.ouom.neriplayer.ui.component.playback.PlayerGlyphs
 import moe.ouom.neriplayer.ui.haptic.HapticIconButton
 import moe.ouom.neriplayer.ui.screen.lyrics.LyricsScreen
 import moe.ouom.neriplayer.ui.effect.rememberSystemPowerPressure
@@ -171,6 +166,8 @@ import moe.ouom.neriplayer.ui.screen.nowplaying.cover.StableNowPlayingCoverImage
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.NowPlayingCoverPreviewHost
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.resolveNowPlayingCoverToolbarLayoutSpec
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.NowPlayingCoverTopBar
+import moe.ouom.neriplayer.ui.screen.nowplaying.cover.NowPlayingFavoriteButton
+import moe.ouom.neriplayer.ui.screen.nowplaying.cover.PhoneCoverLyricLine
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.NowPlayingCoverBackButton
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.NowPlayingCoverTopActions
 import moe.ouom.neriplayer.ui.screen.nowplaying.cover.resolveNowPlayingPhoneTopActionButtonSize
@@ -1282,7 +1279,7 @@ fun NowPlayingScreen(
                                                 .size(controlsLayout.secondaryButtonSize)
                                         ) {
                                             Icon(
-                                                if (NeriDesign.isClean) Icons.Rounded.SkipPrevious else Icons.Outlined.SkipPrevious,
+                                                PlayerGlyphs.Previous,
                                                 contentDescription = stringResource(CoreCommonR.string.player_previous),
                                                 modifier = Modifier.size(skipIconSize)
                                             )
@@ -1304,6 +1301,7 @@ fun NowPlayingScreen(
                                                 .size(controlsLayout.primaryButtonSize)
                                         ) {
                                             PlaybackControlIndicator(
+                                                fullPlayer = true,
                                                 isPlaying = isPlaybackControlPlaying,
                                                 isPlaybackWaiting = isPlaybackWaiting,
                                                 immediateWaiting = lanControls.preparing,
@@ -1332,7 +1330,7 @@ fun NowPlayingScreen(
                                                 .size(controlsLayout.secondaryButtonSize)
                                         ) {
                                             Icon(
-                                                if (NeriDesign.isClean) Icons.Rounded.SkipNext else Icons.Outlined.SkipNext,
+                                                PlayerGlyphs.Next,
                                                 contentDescription = stringResource(CoreCommonR.string.player_next),
                                                 modifier = Modifier.size(skipIconSize)
                                             )
@@ -1344,9 +1342,9 @@ fun NowPlayingScreen(
                                         ) {
                                             Icon(
                                                 imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) {
-                                                    Icons.Filled.RepeatOne
+                                                    PlayerGlyphs.RepeatOne
                                                 } else {
-                                                    Icons.Outlined.Repeat
+                                                    PlayerGlyphs.Repeat
                                                 },
                                                 contentDescription = stringResource(CoreCommonR.string.player_repeat),
                                                 modifier = Modifier.size(secondaryIconSize),
@@ -1423,13 +1421,19 @@ fun NowPlayingScreen(
                                 onQueue = { showQueueSheet = true },
                                 onSleepTimer = { showSleepTimer = true },
                                 onVolume = { showVolumeSheet = true },
-                                onAddToPlaylist = { showAddSheet = true },
+                                onAddToPlaylist = {
+                                    showAddSheet = !nowPlayingViewModel.neteasePlaylistCollection.openFromToolbar(
+                                        currentSong, currentPlaybackAudioInfo, offlineMode
+                                    )
+                                },
                                 onLyrics = nowPlayingLyricsToggle(tabletLandscape, isLyricsMode, onShowLyricsScreenChange),
                                 lyricsShown = isLyricsMode
                             )
 
+                            val phonePortrait = !isLandscape && !tabletPortrait && !tabletop
                             val coverTopBar: @Composable () -> Unit = {
                                 NowPlayingCoverTopBar(
+                                    showFavorite = !phonePortrait,
                                     isFavorite = favorite.liked,
                                     favoriteEnabled = favorite.enabled,
                                     commentAvailable = coverCommentAvailable,
@@ -1513,7 +1517,25 @@ fun NowPlayingScreen(
                                     layout = layout
                                 )
                             }
-                            val portraitTrackIdentity: @Composable () -> Unit = { trackIdentity(coverPagePresentation.trackIdentityLayout) }
+                            val portraitTrackIdentity: @Composable () -> Unit = {
+                                if (phonePortrait) {
+                                    androidx.compose.foundation.layout.Row(
+                                        Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(Modifier.weight(1f)) {
+                                            trackIdentity(
+                                                if (immersiveMode) NowPlayingTrackIdentityLayout.LargeCover
+                                                else NowPlayingTrackIdentityLayout.PhonePortrait
+                                            )
+                                        }
+                                        NowPlayingFavoriteButton(
+                                            favorite.liked, favorite.enabled, nowPlayingTopActionButtonSize,
+                                            nowPlayingTopActionIconSize, this@SharedTransitionLayout,
+                                            this@AnimatedContent, onFavoriteCover
+                                        )
+                                    }
+                                } else trackIdentity(coverPagePresentation.trackIdentityLayout)
+                            }
                             val coverToolbar: @Composable (Boolean) -> Unit = { compactHeight ->
                                 NowPlayingCoverActionToolbar(
                                     spec = resolveNowPlayingCoverToolbarLayoutSpec(
@@ -1556,6 +1578,11 @@ fun NowPlayingScreen(
                                 key(coverPagePresentation.trackIdentityLayout) {
                                     portraitTrackIdentity()
                                 }
+                                if (phonePortrait && embeddedLyricsVisible) {
+                                    PhoneCoverLyricLine(
+                                        embeddedLyricContent, embeddedLyricPlayback, embeddedLyricActions, coverLyricFontScale
+                                    )
+                                }
 
                                 NowPlayingLeadingProgress(
                                     nowPlayingProgressAtBottom,
@@ -1582,7 +1609,7 @@ fun NowPlayingScreen(
 
                             // 手机竖屏保留原来的控件顺序和封面歌词
                             val portraitMiddleContent: @Composable ColumnScope.() -> Unit = {
-                                NowPlayingEmbeddedLyrics(
+                                if (!phonePortrait) NowPlayingEmbeddedLyrics(
                                     visible = embeddedLyricsVisible,
                                     content = embeddedLyricContent,
                                     style = embeddedLyricStyle,
@@ -1688,6 +1715,8 @@ fun NowPlayingScreen(
                                 val immersiveLayout: @Composable (Modifier) -> Unit = { modifier ->
                                     NowPlayingPortraitLayout(
                                         modifier = modifier,
+                                        phoneCoverHeight = windowHeightDp.takeIf { phonePortrait && !immersiveMode },
+                                        compactPhone = useCompactPortraitLayout,
                                         beforeCoverSpacing = coverPagePresentation.beforeCoverSpacing,
                                         topBar = coverTopBar,
                                         cover = { coverPanel(Modifier, coverPagePresentation.preferredCoverSize) },
@@ -1710,6 +1739,7 @@ fun NowPlayingScreen(
                             } else {
                                 NowPlayingPortraitLayout(
                                     modifier = contentModifier,
+                                    phoneCoverHeight = windowHeightDp.takeIf { phonePortrait },
                                     beforeCoverSpacing = coverPagePresentation.beforeCoverSpacing,
                                     topBar = coverTopBar,
                                     cover = { coverPanel(Modifier, NowPlayingParentSizedCover) },
@@ -1823,6 +1853,9 @@ fun NowPlayingScreen(
                             )
                         }
 
+                        ToolbarNeteasePlaylistPicker(
+                            nowPlayingViewModel.neteasePlaylistCollection, currentSong, currentPlaybackAudioInfo, offlineMode
+                        )
                         if (showAddSheet) {
                             AddToPlaylistSheet(
                                 song = currentSong,

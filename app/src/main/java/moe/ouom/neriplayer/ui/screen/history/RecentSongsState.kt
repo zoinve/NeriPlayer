@@ -25,7 +25,8 @@ import moe.ouom.neriplayer.ui.screen.playlist.FavoriteSongLookup
 internal class RecentSongRowItem(
     val song: SongItem,
     val selectionKey: String,
-    val itemKey: String
+    val itemKey: String,
+    val playCount: Int? = null
 )
 
 internal class RecentSongsSnapshot(

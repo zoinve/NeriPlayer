@@ -136,7 +136,7 @@
     <string name="settings_cross_platform_sync_title">Sinkronisasi lintas platform</string>
     <string name="settings_cross_platform_sync_desc">Sinkronkan riwayat, favorit, dan playlist dengan akun Anda</string>
     <string name="settings_play_history_sync_netease">Sinkron ke NetEase Cloud Music</string>
-    <string name="settings_play_history_sync_netease_desc">Menghitung lagu setelah 30 detik atau saat selesai</string>
+    <string name="settings_play_history_sync_netease_desc">Sinkronkan waktu dengar aktual mulai satu detik saat lagu selesai atau berganti</string>
     <string name="settings_play_history_sync_bili">Sinkron ke Bilibili</string>
     <string name="settings_play_history_sync_bili_desc">Menambah video ke riwayat tontonan Bilibili, kecuali sedang dijeda</string>
     <string name="settings_play_history_sync_server">Sinkron ke server musik</string>

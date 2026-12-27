@@ -194,7 +194,8 @@ internal class NeteaseCollectionResponseErrors(
 internal data class ParsedNeteaseCollectionDetail(
     val header: NeteaseCollectionHeader,
     val tracks: List<SongItem>,
-    val trackIds: List<Long> = emptyList()
+    val trackIds: List<Long> = emptyList(),
+    val likedOwner: Long? = null
 )
 
 internal fun ParsedNeteaseCollectionDetail.expectedTrackCount(): Int {
@@ -218,7 +219,11 @@ internal fun parseNeteasePlaylistDetailResponse(
     return ParsedNeteaseCollectionDetail(
         header = header,
         tracks = parseNeteaseCollectionTracks(pl.optJSONArray("tracks")),
-        trackIds = parseNeteaseTrackIds(pl.optJSONArray("trackIds"))
+        trackIds = parseNeteaseTrackIds(pl.optJSONArray("trackIds")),
+        likedOwner = if (pl.optInt("specialType") == 5) {
+            pl.optLong("userId").takeIf { it > 0 }
+                ?: pl.optJSONObject("creator")?.optLong("userId")?.takeIf { it > 0 }
+        } else null
     )
 }
 

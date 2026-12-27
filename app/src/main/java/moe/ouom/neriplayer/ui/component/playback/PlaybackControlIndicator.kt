@@ -59,7 +59,8 @@ internal fun PlaybackControlIndicator(
     progressIndicatorSize: Dp = 24.dp,
     progressStrokeWidth: Dp = 2.5.dp,
     iconSize: Dp = 24.dp,
-    immediateWaiting: Boolean = false
+    immediateWaiting: Boolean = false,
+    fullPlayer: Boolean = false
 ) {
     // Clean 用实心圆角字形, 与无底座的主键更协调; Material 保持描边字形
     val clean = NeriDesign.isClean
@@ -100,21 +101,21 @@ internal fun PlaybackControlIndicator(
     ) { state ->
         when (state) {
             PlaybackControlVisualState.PLAY -> Icon(
-                imageVector = if (clean) Icons.Rounded.PlayArrow else Icons.Outlined.PlayArrow,
+                imageVector = if (fullPlayer) PlayerGlyphs.Play else if (clean) Icons.Rounded.PlayArrow else Icons.Outlined.PlayArrow,
                 contentDescription = resolvedContentDescription,
                 tint = color,
                 modifier = Modifier.size(iconSize)
             )
 
             PlaybackControlVisualState.PAUSE -> Icon(
-                imageVector = if (clean) Icons.Rounded.Pause else Icons.Outlined.Pause,
+                imageVector = if (fullPlayer) PlayerGlyphs.Pause else if (clean) Icons.Rounded.Pause else Icons.Outlined.Pause,
                 contentDescription = resolvedContentDescription,
                 tint = color,
                 modifier = Modifier.size(iconSize)
             )
 
             PlaybackControlVisualState.RESTORE_VOLUME -> Icon(
-                imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                imageVector = if (fullPlayer) PlayerGlyphs.Volume else Icons.AutoMirrored.Outlined.VolumeUp,
                 contentDescription = resolvedContentDescription,
                 tint = color,
                 modifier = Modifier.size(iconSize)
