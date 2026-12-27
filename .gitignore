@@ -57,3 +57,4 @@ AGENTS.md
 # iOS 安装包
 /ipa-output/
 /ipa-build.log
+/.worktrees/
